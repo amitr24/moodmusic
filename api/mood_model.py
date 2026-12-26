@@ -1,0 +1,75 @@
+"""Mood prediction with calibrated confidence. See ml/README.md for how it was evaluated."""
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from api import audio
+from api.encoder import ENCODER_PATH, Encoder
+
+_MODELS = Path(__file__).resolve().parent / "models"
+MODEL_PATHS = {"small": _MODELS / "mood-small.npz", "encoder": _MODELS / "mood-encoder.npz"}
+
+
+@dataclass(frozen=True)
+class Prediction:
+    emotion: str | None  # None when the model is not sure enough to choose.
+    confidence: float
+    scores: dict[str, float]
+
+    @property
+    def candidates(self) -> list[str]:
+        """The two likeliest moods, best first."""
+        return sorted(self.scores, key=self.scores.get, reverse=True)[:2]
+
+
+class Classifier:
+    """Averages a few small networks. Plain NumPy, using the arrays that ml/train.py saves."""
+
+    def __init__(self, arrays):
+        self.arrays = {name: arrays[name] for name in arrays}
+        self.labels = [str(label) for label in self.arrays["labels"]]
+        self.threshold = float(self.arrays["threshold"])
+
+    def probabilities(self, rows: np.ndarray) -> np.ndarray:
+        a = self.arrays
+        x = np.clip((rows - a["mean"]) / a["scale"], -5, 5).astype(np.float32)
+        logits = np.zeros((len(x), len(self.labels)), np.float32)
+        for member in range(int(a["members"])):
+            hidden = np.maximum(0, x @ a[f"w1_{member}"].astype(np.float32) + a[f"b1_{member}"])
+            out = hidden @ a[f"w2_{member}"].astype(np.float32) + a[f"b2_{member}"]
+            logits += out - out.mean(axis=1, keepdims=True)
+        scaled = logits / int(a["members"]) / float(a["temperature"])
+        exponent = np.exp(scaled - scaled.max(axis=1, keepdims=True))
+        return exponent / exponent.sum(axis=1, keepdims=True)
+
+
+class MoodModel:
+    """Uses the speech encoder when it is installed, and otherwise the small model.
+
+    Set MOOD_MODEL to "small" or "encoder" to choose.
+    """
+
+    def __init__(self, kind: str | None = None, threads: int | None = None):
+        self.kind = kind or os.environ.get("MOOD_MODEL") or (
+            "encoder" if ENCODER_PATH.exists() else "small"
+        )
+        if self.kind not in MODEL_PATHS:
+            raise ValueError(f"MOOD_MODEL must be one of: {', '.join(MODEL_PATHS)}")
+        with np.load(MODEL_PATHS[self.kind], allow_pickle=False) as saved:
+            self.classifier = Classifier({name: saved[name] for name in saved.files})
+        self._encoder = Encoder(threads=threads) if self.kind == "encoder" else None
+
+    def predict(self, recording: bytes) -> Prediction:
+        """Raises audio.AudioProblem for silence, noise or unreadable files."""
+        wave = audio.decode(recording)
+        audio.check_quality(wave)
+        inputs = self._encoder.embed(wave) if self._encoder else audio.features(wave)
+        row = self.classifier.probabilities(inputs[None])[0]
+        best = int(row.argmax())
+        return Prediction(
+            emotion=self.classifier.labels[best] if row[best] >= self.classifier.threshold else None,
+            confidence=float(row[best]),
+            scores={label: float(p) for label, p in zip(self.classifier.labels, row)},
+        )

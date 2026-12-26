@@ -33,3 +33,8 @@ api/.env
 *.sln
 *.sw?
 
+
+# Model weights and Python caches
+/api/models/*.pt
+__pycache__/
+.venv/

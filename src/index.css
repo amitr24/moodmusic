@@ -32,3 +32,17 @@
 .animate-fade-in {
   animation: fade-in 0.5s ease-out forwards;
 }
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,4 @@
+# For retraining and evaluation.
+-r ../api/requirements.txt
+-r ../api/requirements-encoder.txt
+scikit-learn>=1.3.0
