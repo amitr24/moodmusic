@@ -3,10 +3,11 @@
  * artists are made up and have no links, because there is no real page to open.
  *
  * ?emotion=sad picks the sample result, ?unsure shows the "not sure" result, and
- * ?fail=mood or ?fail=songs shows an error state.
+ * ?fail=mood or ?fail=songs shows an error state. ?words=sad shows words that name another mood.
  */
 import { parseEmotion, UserFacingError } from "./api";
-import { Emotion, Prediction, Song } from "./types";
+import { MOODS } from "./moods";
+import { Emotion, Prediction, Song, Words } from "./types";
 
 const DELAY_MS = 700;
 const options = () => new URLSearchParams(window.location.search);
@@ -29,9 +30,19 @@ export async function demoPrediction(): Promise<Prediction> {
   if (options().get("fail") === "mood") {
     throw new UserFacingError("Your recording could not be analyzed. Please try again.");
   }
-  if (options().has("unsure")) return { mood: null, candidates: ["sad", "calm"] };
+  if (options().has("unsure")) {
+    return { mood: null, candidates: ["sad", "calm"], canTranscribe: true };
+  }
   const mood = parseEmotion(options().get("emotion")) ?? "happy";
-  return { mood, confidence: 0.72, candidates: [mood] };
+  return { mood, confidence: 0.72, candidates: [mood], canTranscribe: true };
+}
+
+export async function demoWords(): Promise<Words> {
+  await pause();
+  const mood = parseEmotion(options().get("words"));
+  return mood
+    ? { text: `This is a sample. I'm ${MOODS[mood].adjective} today.`, mood }
+    : { text: "This is a sample of the words you would see here.", mood: null };
 }
 
 export async function demoSongs(emotion: Emotion): Promise<Song[]> {

@@ -10,9 +10,10 @@ import numpy as np
 import requests
 from fastapi.testclient import TestClient
 
-from api import audio, spotify, synthetic
+from api import audio, spotify, synthetic, words
 from api.app import MAX_UPLOAD_BYTES, app
 from api.mood_model import Classifier, MoodModel
+from api.speech import Heard
 
 KEYS = {"SPOTIFY_CLIENT_ID": "test-id", "SPOTIFY_CLIENT_SECRET": "test-secret"}
 PAGE = {"Origin": "http://localhost:5173"}
@@ -121,6 +122,44 @@ class PredictionTests(ApiCase):
             body = self.client.get("/health").json()
         self.assertEqual((body["model"], body["spotify_configured"]), ("small", False))
         self.assertEqual(set(body["labels"]), set(spotify.QUERIES))
+
+
+class WordsTests(ApiCase):
+    def transcribe(self, wave, text="I'm so happy today."):
+        speech = mock.Mock(can_write=True)
+        speech.write.return_value = Heard(text, "English")
+        with mock.patch.object(app.state.model, "speech", speech):
+            return self.client.post("/transcribe", content=synthetic.wav_bytes(wave)), speech
+
+    def test_words_and_a_named_mood_are_returned(self):
+        response, _ = self.transcribe(synthetic.voice())
+        self.assertEqual(response.json(), {
+            "text": "I'm so happy today.", "language": "English", "emotion": "happy"})
+
+    def test_noise_is_not_transcribed(self):
+        response, speech = self.transcribe(synthetic.hum())
+        self.assertEqual(response.status_code, 422)
+        speech.write.assert_not_called()
+
+    def test_the_page_is_told_when_speech_to_text_is_missing(self):
+        recording = synthetic.wav_bytes(synthetic.voice())
+        self.assertFalse(
+            self.client.post("/predict-emotion", content=recording).json()["can_transcribe"])
+        self.assertEqual(self.client.post("/transcribe", content=recording).status_code, 503)
+        self.assertFalse(self.client.get("/health").json()["speech_to_text"])
+
+    def test_only_moods_people_name_about_themselves_count(self):
+        for text, mood in {
+            "I'm so happy today": "happy", "Honestly, I feel really down.": "sad",
+            "I\u2019m a bit nervous, actually": "fearful", "I'm mad at you": "angry",
+            "This song makes me calm": "calm",
+            "I am not happy": None, "I don't feel sad at all": None, "I'm no longer angry": None,
+            "My mom was angry": None, "I'm looking for sad songs": None, "I sat down": None,
+            "I feel like going down town": None, "I'm great at chess": None,
+            "I'm happy but I'm also scared": None, "Kids are talking by the door.": None, "": None,
+        }.items():
+            with self.subTest(text=text):
+                self.assertEqual(words.named_mood(text), mood)
 
 
 class SpotifyTests(ApiCase):

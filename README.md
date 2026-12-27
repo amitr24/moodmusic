@@ -19,6 +19,7 @@ Open the address it prints, usually <http://localhost:5173>. The demo works offl
 | --- | --- |
 | `?emotion=sad` | A chosen mood: `happy`, `calm`, `neutral`, `sad`, `angry`, `fearful`, `surprise` or `disgust` |
 | `?unsure` | What happens when the model is not sure |
+| `?emotion=sad&words=happy` | What happens when your words name a different mood |
 | `?fail=mood` or `?fail=songs` | An error with **Try again** |
 
 ## Run the real model
@@ -44,14 +45,14 @@ npm run dev
 
 **For real songs,** create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), copy `api/.env.example` to `api/.env`, and add the two keys. Start the API with `npm run api` instead.
 
-**For better mood results,** install the optional speech encoder, about 360 MB, and restart the API:
+**For better moods, and to see your words,** install the optional speech model, [Qwen3-ASR 0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B-hf), and restart the API. It is a 1.6 GB download and needs about 2.5 GB of free memory:
 
 ```bash
-pip install -r api/requirements-encoder.txt
-python -m api.encoder
+pip install -r api/requirements-speech.txt
+python -m api.speech
 ```
 
-<http://localhost:8000/health> shows which model is active and whether Spotify is set up.
+<http://localhost:8000/health> shows which model is active, whether words are ready, and whether Spotify is set up.
 
 ## How it works
 
@@ -59,6 +60,8 @@ python -m api.encoder
 2. **Check:** the API refuses silence, steady noise and recordings without speech, and says what to do.
 3. **Predict:** the model scores eight moods. If its calibrated confidence is under 50%, the page asks you to pick.
 4. **Suggest:** the API searches Spotify for the mood. Artists you like move up and songs you skip are left out.
+
+With the speech model installed, the page also shows what you said, a few seconds after the mood. If you name a mood, as in "I'm so happy today", and it differs from how you sound, the page offers to use your words instead.
 
 You can correct the mood at any time.
 
@@ -70,19 +73,19 @@ Both models were tested on 24 speakers they had never heard, from two public set
 | --- | --- | --- | --- |
 | Always the most common mood | 13% | 17% | |
 | Built-in model | 52% | 55% | 25 ms |
-| With the optional speech encoder | **77%** | **70%** | 202 ms |
+| With the optional speech model | **79%** | **79%** | 276 ms |
 
 These are accuracies. Times are medians on a laptop CPU.
 
-- **It asks when unsure.** With the encoder, the app names a mood for 75% of test recordings, half of them with added noise, and is right for 76% of those. The built-in model names one for 44% and is right for 67%.
-- **Real voices will be harder.** The test speakers are actors reading set sentences. When trained on one of the two sets and tested on the other, even the encoder model is right only about a third of the time.
+- **It asks when unsure.** With the speech model, the app names a mood for 91% of test recordings, half of them with added noise, and is right for 82% of those. The built-in model names one for 44% and is right for 67%.
+- **Real voices will be harder.** The test speakers are actors reading set sentences. When trained on one of the two sets and tested on the other, even the speech model is right only 34% to 50% of the time.
 - **Calm and surprise** come from just one small set of recordings, so trust them least.
 
 [`ml/README.md`](ml/README.md) covers the data, method and limits, and [`ml/RESULTS.md`](ml/RESULTS.md) has every score.
 
 ## Privacy
 
-- The page sends your recording only to the API, which by default runs on your own computer. The API analyzes it in memory and does not save it.
+- The page sends your recording only to the API, which by default runs on your own computer. The API analyzes it in memory and saves neither the recording nor the words.
 - Spotify receives the mood word, never your voice.
 - Likes and skips stay in your browser.
 
@@ -104,8 +107,9 @@ The two browser checks need Google Chrome. Set `CHROME_PATH` if it is not in its
 | Request | Returns |
 | --- | --- |
 | `POST /predict-emotion` with audio bytes as the body (WAV, FLAC, OGG or MP3) | `emotion` (or `null` when unsure), `confidence`, two `candidates`, and `scores` for all moods. Status 422 with `error.code` and `error.message` for unusable audio. |
+| `POST /transcribe` with audio bytes as the body | `text`, `language`, and `emotion` if the speaker names their own mood. Status 503 if the speech model is not installed or still loading. |
 | `GET /spotify-songs?emotion=sad` | `tracks`, each with `title`, `artist` and `url`. Status 503 without Spotify keys, 502 if Spotify fails. |
-| `GET /health` | The active model, its labels, and whether Spotify is set up |
+| `GET /health` | The active model, its labels, and whether words and Spotify are ready |
 
 Only pages on your own computer may call the API. To allow others, set `ALLOWED_ORIGINS` in `api/.env`, separated by commas. To use a different API address, set `VITE_API_BASE_URL` in `.env`.
 
@@ -130,4 +134,4 @@ Only pages on your own computer may call the API. To allow others, set `ALLOWED_
 
 ## Licenses
 
-The trained models learned from [RAVDESS](https://zenodo.org/records/1188976) (CC BY-NC-SA 4.0) and [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) (Open Database License 1.0), so use them for non-commercial purposes only. wav2vec 2.0 is under the MIT license.
+The trained models learned from [RAVDESS](https://zenodo.org/records/1188976) (CC BY-NC-SA 4.0) and [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) (Open Database License 1.0), so use them for non-commercial purposes only. Qwen3-ASR is under Apache 2.0.

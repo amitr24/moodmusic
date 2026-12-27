@@ -27,7 +27,7 @@ NAMES = {"ravdess": "RAVDESS", "crema-d": "CREMA-D"}
 TITLES = {
     "majority": "Always the most common label",
     "small": "Small model (built in)",
-    "encoder": "Speech encoder model (optional)",
+    "speech": "Speech model (optional)",
     "people": "People, audio only",
 }
 VOTES_URL = ("https://raw.githubusercontent.com/CheyneyComputerScience/CREMA-D/master/"
@@ -137,13 +137,13 @@ def markdown(results: dict) -> str:
         lines += ["", "Recall for each label:", "",
                   "| | " + " | ".join(first["recall"]) + " |",
                   "| --- |" + " --- |" * len(first["recall"])]
-        for name in ("small", "encoder", "people"):
+        for name in ("small", "speech", "people"):
             if name in scores:
                 values = " | ".join(f"{v:.2f}" for v in scores[name]["recall"].values())
                 lines.append(f"| {TITLES[name]} | {values} |")
-        lines += ["", "Confusion matrix for the speech encoder model. Rows are the true label.", "",
+        lines += ["", "Confusion matrix for the speech model. Rows are the true label.", "",
                   "| | " + " | ".join(LABELS) + " |", "| --- |" + " --- |" * len(LABELS)]
-        for label, row in zip(LABELS, scores["encoder"]["confusion"]):
+        for label, row in zip(LABELS, scores["speech"]["confusion"]):
             if sum(row):
                 lines.append(f"| **{label}** | " + " | ".join(map(str, row)) + " |")
         lines.append("")
@@ -158,11 +158,11 @@ def markdown(results: dict) -> str:
     lines += ["", "## When the model answers", "",
               "Both datasets, studio and everyday copies together. The app asks the person below 50% "
               "confidence.", "",
-              "| Minimum confidence | Small: answered | Small: accuracy | Encoder: answered | "
-              "Encoder: accuracy |", "| --- | --- | --- | --- | --- |"]
-    for small, encoder in zip(results["coverage"]["small"], results["coverage"]["encoder"]):
+              "| Minimum confidence | Small: answered | Small: accuracy | Speech: answered | "
+              "Speech: accuracy |", "| --- | --- | --- | --- | --- |"]
+    for small, large in zip(results["coverage"]["small"], results["coverage"]["speech"]):
         cells = [f"{row[key]:.0%}" if row[key] is not None else "–"
-                 for row in (small, encoder) for key in ("answered", "accuracy_when_answered")]
+                 for row in (small, large) for key in ("answered", "accuracy_when_answered")]
         lines.append(f"| {small['threshold']:.0%} | " + " | ".join(cells) + " |")
     lines += ["", "## Trained on one dataset, tested on the other", "",
               "| | Accuracy | Macro-F1 | Calibration error | Answered at 50% |",
@@ -173,7 +173,7 @@ def markdown(results: dict) -> str:
                          f"{row['calibration_error']:.3f} | {row['answered']:.0%} |")
     effect = results["split_effect"]
     lines += ["", "## Why the split matters", "",
-              "The same encoder features and simple classifier on RAVDESS:", "",
+              "The same speech model features and simple classifier on RAVDESS:", "",
               "| Split | Accuracy | Macro-F1 |", "| --- | --- | --- |",
               f"| New speakers | {effect['new_speakers']['accuracy']:.3f} | "
               f"{effect['new_speakers']['macro_f1']:.3f} |",
@@ -218,7 +218,7 @@ def main() -> None:
     results["test"]["crema-d"]["people"] = votes
     results["coverage"] = {kind: coverage_curve(y, p, [0, 0.4, 0.5, 0.6, 0.7, 0.8])
                            for kind, p in outputs.items()}
-    results["split_effect"] = split_effect(tables["encoder"])
+    results["split_effect"] = split_effect(tables["speech"])
     results["unseen_dataset"] = {kind: unseen_dataset(t, kind) for kind, t in tables.items()}
     results["speed"] = {kind: speed(MoodModel(kind, threads=threads), clips) for kind in MODEL_PATHS}
     (HERE / "results.json").write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")

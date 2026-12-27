@@ -1,28 +1,37 @@
-# Mood Music report, 2026-12-26
+# Mood Music report, 2026-12-27
 
-Mood Music now runs end to end on a laptop with its own tested speech model. Everything is committed locally and nothing has been pushed.
+Mood Music now uses Qwen3-ASR 0.6B, a 2026 speech recognition model, to hear both the mood and the words on the laptop. Everything is committed locally and nothing has been pushed.
 
 **Hugging Face token:** Amit revoked it on 2026-12-26. It is also gone from `notebooks/audioEmotion.ipynb`, which now reads an optional `HF_TOKEN` environment variable. The old text remains in public Git history.
 
 ## Model: before and after
 
-| | Before | Built-in model | With the optional speech encoder |
+Scores are on 24 speakers the models never heard. The first version's trained weights are missing, so it could not be measured.
+
+| | Built-in model | wav2vec 2.0, yesterday | Qwen3-ASR, now |
 | --- | --- | --- | --- |
-| Runs from a fresh copy | No, the trained weights are missing | Yes | After a 360 MB download |
-| RAVDESS, new speakers: accuracy / macro-F1 | Not measurable | 0.52 / 0.52 | **0.77 / 0.76** |
-| CREMA-D, new speakers: accuracy / macro-F1 | Not measurable | 0.55 / 0.54 | **0.70 / 0.70** |
-| Same clips with added noise, macro-F1 (RAVDESS / CREMA-D) | Not measurable | 0.45 / 0.48 | 0.69 / 0.64 |
-| Calibration error (RAVDESS / CREMA-D) | Not measured | 0.06 / 0.04 | 0.06 / 0.04 |
-| Names a mood / right when it does | Always / unknown | 44% / 67% | 75% / 76% |
-| CPU time per recording, p50 / p95 | Not measurable | 25 / 38 ms | 202 / 282 ms |
+| RAVDESS: accuracy / macro-F1 | 0.52 / 0.52 | 0.77 / 0.76 | **0.79 / 0.79** |
+| CREMA-D: accuracy / macro-F1 | 0.55 / 0.54 | 0.70 / 0.70 | **0.79 / 0.79** |
+| With added noise, macro-F1 (RAVDESS / CREMA-D) | 0.45 / 0.48 | 0.69 / 0.64 | **0.77 / 0.77** |
+| Trained on one dataset, tested on the other, macro-F1 | 0.13 to 0.17 | 0.30 | **0.44 to 0.46** |
+| Names a mood / right when it does | 44% / 67% | 75% / 76% | **91% / 82%** |
+| Calibration error (RAVDESS / CREMA-D) | 0.06 / 0.04 | 0.06 / 0.04 | 0.05 / 0.03 |
+| CPU time per recording, p50 / p95 | 27 / 44 ms | 202 / 282 ms | 276 / 420 ms |
+| Writes down words | No | No | **Yes** |
+| Download / memory | None | 360 MB | 1.6 GB / about 2.5 GB |
 
-Always guessing the most common mood gives macro-F1 of 0.03 and 0.05.
-
-- **The notebook's 92.4% is not comparable.** It tested on the same 24 actors it trained on. With identical features and classifier, that kind of split raises accuracy from 76% to 88%.
-- **Noise training mattered most.** On noisy validation clips the encoder model went from 0.26 to 0.59 (RAVDESS) and 0.39 to 0.61 (CREMA-D). The built-in model lost 0.05 on clean RAVDESS clips in exchange.
-- The test speakers were scored once, after all choices were made.
+- **The clean RAVDESS gain is small.** That test has only 6 speakers, and its 95% interval is 0.72 to 0.85. The gains on CREMA-D and in noise are larger.
+- **The test speakers have now been scored twice,** once for each speech model. The model and layer were chosen on other speakers.
+- **The notebook's 92.4% is not comparable.** It tested on the same 24 actors it trained on. With identical features and classifier, that kind of split raises accuracy from 82% to 91%.
 
 Per-mood recall, confusion matrices and every other score are in `ml/RESULTS.md`.
+
+## Words
+
+- The page shows "You said: …" after the mood. If the speaker names a different mood than they sound, it offers that mood and leaves the choice to them.
+- On 100 validation clips, 98 were written down perfectly, and 93 with added noise. Word error rates were 0.6% and 2.2%. The clips repeat only 14 short sentences, so free speech will be harder.
+- Words took about 3.5 seconds per clip on battery. The mood does not wait for them.
+- 8-bit weights would save memory but garbled about a quarter of the transcripts, so the app uses the released precision.
 
 ## What changed in the app
 
@@ -46,17 +55,18 @@ Per-mood recall, confusion matrices and every other score are in `ml/RESULTS.md`
 | Check | Result |
 | --- | --- |
 | Lint, types and build | Pass |
-| Page tests | 43 of 43 |
-| API, audio and model tests | 14 of 14 |
-| Demo in Chrome, by keyboard | 23 of 23 |
-| Page, API and model together in Chrome | 5 of 5 with each model |
-| Clean copy of the files Git would include | Installs offline; API tests and the 5 full-app checks pass with the built-in model |
+| Page tests | 46 of 46 |
+| API, audio and model tests | 18 of 18 |
+| Demo in Chrome, by keyboard | 24 of 24 |
+| Page, API and model together in Chrome | 6 of 6 with Qwen3-ASR, including words from a computer voice; 5 of 5 with the built-in model |
+| Clean copy of the files Git would include | Installs offline; 18 API tests and the 5 full-app checks pass with the built-in model |
 | Widths of 320, 640 and 1280 pixels | No overflow, small touch targets or unnamed buttons |
 | Speech check on 1,836 test clips | 5 wrongly refused |
 
 ## Limits
 
-- **All speech is acted.** Nothing here measures everyday speech. Trained on one dataset and tested on the other, the encoder model's macro-F1 falls to 0.30, and its confidence is too high.
+- **All speech is acted.** Nothing here measures everyday speech. Trained on one dataset and tested on the other, the best model's macro-F1 falls to 0.44 to 0.46, and its confidence is too high.
+- **Possible overlap.** Whether Qwen3-ASR heard these public recordings during its own training was not checked.
 - **Calm and surprise** come from 24 actors saying two sentences.
 - **Song choice is not evaluated.** Each mood is still a Spotify search such as `mood sad`.
 - **Not tested:** real Spotify results (no keys here), a person speaking into a real microphone, Safari and Firefox, a screen reader, and a clean Python install (this used packages already on the laptop).
@@ -70,6 +80,6 @@ Per-mood recall, confusion matrices and every other score are in `ml/RESULTS.md`
 
 1. `README.md`
 2. `ml/README.md` and `ml/RESULTS.md`
-3. `api/audio.py`, `api/mood_model.py`, `api/app.py`
+3. `api/speech.py`, `api/words.py`, `api/mood_model.py`, `api/app.py`
 4. `src/App.tsx`, `src/useRecorder.ts`, `src/ranking.ts`
-5. `ml/train.py`, `ml/evaluate.py`, `ml/augment.py`
+5. `ml/tables.py`, `ml/train.py`, `ml/evaluate.py`

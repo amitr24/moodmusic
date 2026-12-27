@@ -1,5 +1,5 @@
 import { API_BASE_URL, DEMO_MODE } from "./env";
-import { Emotion, Prediction, Song } from "./types";
+import { Emotion, Prediction, Song, Words } from "./types";
 import { recordingToWav } from "./wav";
 
 /** CPU inference can be slow, but a request must not leave the page waiting forever. */
@@ -73,8 +73,12 @@ async function requestJson(
   }
 }
 
-export async function predictEmotion(recording: Blob, signal: AbortSignal): Promise<Prediction> {
-  if (DEMO_MODE) return (await import("./demo")).demoPrediction();
+async function upload(
+  path: string,
+  failure: string,
+  recording: Blob,
+  signal: AbortSignal
+): Promise<Record<string, unknown>> {
   let wav: Blob;
   try {
     wav = await recordingToWav(recording);
@@ -82,11 +86,27 @@ export async function predictEmotion(recording: Blob, signal: AbortSignal): Prom
     console.error("Recording could not be decoded", error);
     throw new UserFacingError("That recording could not be read. Please record again.");
   }
-  const data = await requestJson(
-    "/predict-emotion",
-    "Your recording could not be analyzed.",
-    signal,
-    { method: "POST", body: wav, headers: { "Content-Type": "audio/wav" } }
+  const headers = { "Content-Type": "audio/wav" };
+  return requestJson(path, failure, signal, { method: "POST", body: wav, headers });
+}
+
+/** The words that were spoken. They are an extra, so the page carries on without them. */
+export async function transcribe(recording: Blob, signal: AbortSignal): Promise<Words | null> {
+  if (DEMO_MODE) return (await import("./demo")).demoWords();
+  try {
+    const data = await upload("/transcribe", "The words could not be read.", recording, signal);
+    return typeof data.text === "string" && data.text
+      ? { text: data.text, mood: parseEmotion(data.emotion) }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function predictEmotion(recording: Blob, signal: AbortSignal): Promise<Prediction> {
+  if (DEMO_MODE) return (await import("./demo")).demoPrediction();
+  const data = await upload(
+    "/predict-emotion", "Your recording could not be analyzed.", recording, signal
   );
   const mood = parseEmotion(data.emotion);
   if (data.emotion !== null && !mood) {
@@ -97,7 +117,7 @@ export async function predictEmotion(recording: Blob, signal: AbortSignal): Prom
     ? data.candidates.map(parseEmotion).filter((item): item is Emotion => item !== null)
     : [];
   const confidence = typeof data.confidence === "number" ? data.confidence : undefined;
-  return { mood, confidence, candidates };
+  return { mood, confidence, candidates, canTranscribe: data.can_transcribe === true };
 }
 
 export async function fetchSongs(emotion: Emotion, signal: AbortSignal): Promise<Song[]> {

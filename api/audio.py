@@ -112,6 +112,13 @@ def check_quality(wave: np.ndarray) -> None:
         raise AudioProblem("no_speech", "No clear speech was heard. Speak for a few seconds.")
 
 
+def trim(wave: np.ndarray) -> np.ndarray:
+    """Cuts silence from both ends, leaving 0.1 seconds."""
+    edge = SAMPLE_RATE // 10
+    active = np.flatnonzero(active_frames(to_frames(wave)))
+    return wave[max(0, active[0] * HOP - edge):active[-1] * HOP + FRAME + edge]
+
+
 def features(wave: np.ndarray) -> np.ndarray:
     """Summarizes tone, pitch and energy as one fixed-length vector, ignoring overall volume."""
     wave = wave / max(float(np.sqrt(np.mean(wave ** 2))), 1e-6) * 0.05

@@ -16,7 +16,7 @@ from ml.tables import load_both
 MEMBERS = 5
 SETTINGS = {
     "small": {"hidden": 192, "input_dropout": 0.2, "decay": 1e-2},
-    "encoder": {"hidden": 128, "input_dropout": 0.3, "decay": 3e-2},
+    "speech": {"hidden": 128, "input_dropout": 0.3, "decay": 3e-2},
 }
 EPOCHS, BATCH, RATE = 40, 128, 1e-3
 
@@ -107,7 +107,7 @@ def train(table, kind: str, corpora=("ravdess", "crema-d")) -> dict[str, np.ndar
 
 if __name__ == "__main__":
     torch.set_num_threads(1)  # These networks are tiny, so more threads only add overhead.
-    for name in ("small", "encoder"):
+    for name in ("small", "speech"):
         saved = train(load_both(name), name)
         compact = {k: v.astype(np.float16) if v.ndim == 2 else v for k, v in saved.items()}
         np.savez_compressed(MODEL_PATHS[name], **compact)

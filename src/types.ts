@@ -35,4 +35,12 @@ export interface Prediction {
   confidence?: number;
   /** The likeliest moods, best first. */
   candidates: Emotion[];
+  /** Whether the server can also say which words were spoken. */
+  canTranscribe?: boolean;
+}
+
+/** The words that were heard, and the mood if the speaker named their own. */
+export interface Words {
+  text: string;
+  mood: Emotion | null;
 }

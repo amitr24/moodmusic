@@ -5,11 +5,10 @@ from pathlib import Path
 
 import numpy as np
 
-from api import audio
-from api.encoder import ENCODER_PATH, Encoder
+from api import audio, speech
 
 _MODELS = Path(__file__).resolve().parent / "models"
-MODEL_PATHS = {"small": _MODELS / "mood-small.npz", "encoder": _MODELS / "mood-encoder.npz"}
+MODEL_PATHS = {"small": _MODELS / "mood-small.npz", "speech": _MODELS / "mood-speech.npz"}
 
 
 @dataclass(frozen=True)
@@ -46,26 +45,28 @@ class Classifier:
 
 
 class MoodModel:
-    """Uses the speech encoder when it is installed, and otherwise the small model.
+    """Uses the speech model when it is installed, and otherwise the small one.
 
-    Set MOOD_MODEL to "small" or "encoder" to choose.
+    Set MOOD_MODEL to "small" or "speech" to choose.
     """
 
     def __init__(self, kind: str | None = None, threads: int | None = None):
-        self.kind = kind or os.environ.get("MOOD_MODEL") or (
-            "encoder" if ENCODER_PATH.exists() else "small"
-        )
+        kind = kind or os.environ.get("MOOD_MODEL")
+        path = None if kind == "small" else speech.installed_path()
+        self.kind = kind or ("speech" if path else "small")
         if self.kind not in MODEL_PATHS:
             raise ValueError(f"MOOD_MODEL must be one of: {', '.join(MODEL_PATHS)}")
+        if self.kind == "speech" and not path:
+            raise RuntimeError("The speech model is not installed. Run: python -m api.speech")
         with np.load(MODEL_PATHS[self.kind], allow_pickle=False) as saved:
             self.classifier = Classifier({name: saved[name] for name in saved.files})
-        self._encoder = Encoder(threads=threads) if self.kind == "encoder" else None
+        self.speech = speech.SpeechModel(path, threads) if self.kind == "speech" else None
 
     def predict(self, recording: bytes) -> Prediction:
         """Raises audio.AudioProblem for silence, noise or unreadable files."""
         wave = audio.decode(recording)
         audio.check_quality(wave)
-        inputs = self._encoder.embed(wave) if self._encoder else audio.features(wave)
+        inputs = self.speech.tone(wave) if self.speech else audio.features(wave)
         row = self.classifier.probabilities(inputs[None])[0]
         best = int(row.argmax())
         return Prediction(

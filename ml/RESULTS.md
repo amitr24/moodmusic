@@ -8,27 +8,27 @@ Written by `python -m ml.evaluate`. Do not edit by hand. See [README.md](README.
 | --- | --- | --- | --- | --- |
 | Always the most common label | 0.133 | 0.029 | 0.03 to 0.03 | 0.089 |
 | Small model (built in) | 0.519 | 0.518 | 0.43 to 0.60 | 0.055 |
-| Speech encoder model (optional) | 0.769 | 0.761 | 0.70 to 0.83 | 0.058 |
+| Speech model (optional) | 0.792 | 0.785 | 0.72 to 0.85 | 0.051 |
 
 Recall for each label:
 
 | | angry | calm | disgust | fearful | happy | neutral | sad | surprise |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Small model (built in) | 0.73 | 0.58 | 0.44 | 0.40 | 0.48 | 0.75 | 0.33 | 0.56 |
-| Speech encoder model (optional) | 0.83 | 0.77 | 0.92 | 0.83 | 0.50 | 0.79 | 0.67 | 0.85 |
+| Speech model (optional) | 0.85 | 0.85 | 1.00 | 0.77 | 0.50 | 0.79 | 0.67 | 0.90 |
 
-Confusion matrix for the speech encoder model. Rows are the true label.
+Confusion matrix for the speech model. Rows are the true label.
 
 | | angry | calm | disgust | fearful | happy | neutral | sad | surprise |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **angry** | 40 | 0 | 0 | 1 | 0 | 0 | 0 | 7 |
-| **calm** | 0 | 37 | 0 | 0 | 0 | 6 | 5 | 0 |
-| **disgust** | 3 | 0 | 44 | 1 | 0 | 0 | 0 | 0 |
-| **fearful** | 0 | 0 | 2 | 40 | 2 | 1 | 3 | 0 |
-| **happy** | 1 | 4 | 0 | 1 | 24 | 6 | 1 | 11 |
+| **angry** | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 7 |
+| **calm** | 0 | 41 | 0 | 0 | 0 | 5 | 2 | 0 |
+| **disgust** | 0 | 0 | 48 | 0 | 0 | 0 | 0 | 0 |
+| **fearful** | 0 | 2 | 1 | 37 | 1 | 1 | 5 | 1 |
+| **happy** | 0 | 8 | 0 | 1 | 24 | 3 | 2 | 10 |
 | **neutral** | 0 | 2 | 0 | 0 | 0 | 19 | 3 | 0 |
-| **sad** | 0 | 12 | 1 | 2 | 1 | 0 | 32 | 0 |
-| **surprise** | 0 | 0 | 3 | 3 | 1 | 0 | 0 | 41 |
+| **sad** | 0 | 11 | 2 | 3 | 0 | 0 | 32 | 0 |
+| **surprise** | 0 | 0 | 2 | 1 | 2 | 0 | 0 | 43 |
 
 ## CREMA-D: 1476 clips, 18 new speakers
 
@@ -36,7 +36,7 @@ Confusion matrix for the speech encoder model. Rows are the true label.
 | --- | --- | --- | --- | --- |
 | Always the most common label | 0.171 | 0.049 | 0.05 to 0.05 | 0.004 |
 | Small model (built in) | 0.547 | 0.543 | 0.50 to 0.58 | 0.041 |
-| Speech encoder model (optional) | 0.698 | 0.698 | 0.66 to 0.73 | 0.042 |
+| Speech model (optional) | 0.791 | 0.792 | 0.76 to 0.83 | 0.026 |
 | People, audio only | 0.434 | 0.432 | 0.39 to 0.47 | – |
 
 Recall for each label:
@@ -44,19 +44,19 @@ Recall for each label:
 | | angry | disgust | fearful | happy | neutral | sad |
 | --- | --- | --- | --- | --- | --- | --- |
 | Small model (built in) | 0.62 | 0.46 | 0.37 | 0.54 | 0.48 | 0.79 |
-| Speech encoder model (optional) | 0.86 | 0.59 | 0.53 | 0.71 | 0.81 | 0.70 |
+| Speech model (optional) | 0.89 | 0.69 | 0.64 | 0.88 | 0.90 | 0.76 |
 | People, audio only | 0.66 | 0.28 | 0.31 | 0.31 | 0.96 | 0.15 |
 
-Confusion matrix for the speech encoder model. Rows are the true label.
+Confusion matrix for the speech model. Rows are the true label.
 
 | | angry | calm | disgust | fearful | happy | neutral | sad | surprise |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **angry** | 216 | 0 | 10 | 4 | 9 | 12 | 1 | 0 |
-| **disgust** | 16 | 0 | 150 | 15 | 8 | 4 | 59 | 0 |
-| **fearful** | 8 | 0 | 13 | 134 | 19 | 19 | 59 | 0 |
-| **happy** | 20 | 0 | 6 | 17 | 178 | 22 | 9 | 0 |
-| **neutral** | 0 | 0 | 8 | 1 | 13 | 175 | 19 | 0 |
-| **sad** | 1 | 0 | 30 | 16 | 4 | 24 | 177 | 0 |
+| **angry** | 223 | 0 | 12 | 3 | 8 | 6 | 0 | 0 |
+| **disgust** | 6 | 0 | 175 | 9 | 9 | 7 | 46 | 0 |
+| **fearful** | 7 | 0 | 15 | 162 | 13 | 8 | 47 | 0 |
+| **happy** | 3 | 0 | 2 | 14 | 222 | 9 | 2 | 0 |
+| **neutral** | 0 | 0 | 6 | 1 | 6 | 194 | 9 | 0 |
+| **sad** | 2 | 0 | 28 | 12 | 1 | 17 | 192 | 0 |
 
 ## With everyday noise
 
@@ -65,22 +65,22 @@ The same test clips with 5 to 30 dB of background noise, and half of them filter
 | | Dataset | Accuracy | Macro-F1 | Calibration error |
 | --- | --- | --- | --- | --- |
 | Small model (built in) | RAVDESS | 0.461 | 0.445 | 0.082 |
-| Speech encoder model (optional) | RAVDESS | 0.703 | 0.691 | 0.064 |
+| Speech model (optional) | RAVDESS | 0.778 | 0.770 | 0.041 |
 | Small model (built in) | CREMA-D | 0.488 | 0.480 | 0.040 |
-| Speech encoder model (optional) | CREMA-D | 0.638 | 0.638 | 0.040 |
+| Speech model (optional) | CREMA-D | 0.768 | 0.769 | 0.026 |
 
 ## When the model answers
 
 Both datasets, studio and everyday copies together. The app asks the person below 50% confidence.
 
-| Minimum confidence | Small: answered | Small: accuracy | Encoder: answered | Encoder: accuracy |
+| Minimum confidence | Small: answered | Small: accuracy | Speech: answered | Speech: accuracy |
 | --- | --- | --- | --- | --- |
-| 0% | 100% | 51% | 100% | 68% |
-| 40% | 66% | 60% | 90% | 72% |
-| 50% | 44% | 67% | 75% | 76% |
-| 60% | 27% | 72% | 60% | 81% |
-| 70% | 15% | 79% | 46% | 86% |
-| 80% | 7% | 89% | 32% | 90% |
+| 0% | 100% | 51% | 100% | 78% |
+| 40% | 66% | 60% | 97% | 80% |
+| 50% | 44% | 67% | 91% | 82% |
+| 60% | 27% | 72% | 80% | 85% |
+| 70% | 15% | 79% | 71% | 89% |
+| 80% | 7% | 89% | 59% | 92% |
 
 ## Trained on one dataset, tested on the other
 
@@ -88,17 +88,17 @@ Both datasets, studio and everyday copies together. The app asks the person belo
 | --- | --- | --- | --- | --- |
 | Small model (built in), ravdess to crema-d | 0.217 | 0.173 | 0.371 | 63% |
 | Small model (built in), crema-d to ravdess | 0.231 | 0.130 | 0.603 | 96% |
-| Speech encoder model (optional), ravdess to crema-d | 0.306 | 0.302 | 0.146 | 32% |
-| Speech encoder model (optional), crema-d to ravdess | 0.341 | 0.300 | 0.379 | 80% |
+| Speech model (optional), ravdess to crema-d | 0.336 | 0.437 | 0.329 | 72% |
+| Speech model (optional), crema-d to ravdess | 0.504 | 0.458 | 0.255 | 84% |
 
 ## Why the split matters
 
-The same encoder features and simple classifier on RAVDESS:
+The same speech model features and simple classifier on RAVDESS:
 
 | Split | Accuracy | Macro-F1 |
 | --- | --- | --- |
-| New speakers | 0.763 | 0.758 |
-| Random clips, as in the notebook | 0.882 | 0.877 |
+| New speakers | 0.823 | 0.818 |
+| Random clips, as in the notebook | 0.912 | 0.908 |
 
 ## Speed
 
@@ -106,5 +106,5 @@ Intel64 Family 6 Model 189 Stepping 1, GenuineIntel, 4 threads. 200 test clips, 
 
 | | p50 | p95 |
 | --- | --- | --- |
-| Small model (built in) | 25 ms | 38 ms |
-| Speech encoder model (optional) | 202 ms | 282 ms |
+| Small model (built in) | 27 ms | 44 ms |
+| Speech model (optional) | 276 ms | 420 ms |

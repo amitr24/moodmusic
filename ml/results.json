@@ -210,33 +210,33 @@
      ]
     ]
    },
-   "encoder": {
+   "speech": {
     "clips": 360,
     "speakers": 6,
-    "accuracy": 0.769,
-    "macro_f1": 0.761,
+    "accuracy": 0.792,
+    "macro_f1": 0.785,
     "macro_f1_95ci": [
-     0.696,
-     0.828
+     0.716,
+     0.847
     ],
-    "calibration_error": 0.058,
-    "log_loss": 0.698,
+    "calibration_error": 0.051,
+    "log_loss": 0.622,
     "recall": {
-     "angry": 0.833,
-     "calm": 0.771,
-     "disgust": 0.917,
-     "fearful": 0.833,
+     "angry": 0.854,
+     "calm": 0.854,
+     "disgust": 1.0,
+     "fearful": 0.771,
      "happy": 0.5,
      "neutral": 0.792,
      "sad": 0.667,
-     "surprise": 0.854
+     "surprise": 0.896
     },
     "confusion": [
      [
-      40,
+      41,
       0,
       0,
-      1,
+      0,
       0,
       0,
       0,
@@ -244,43 +244,43 @@
      ],
      [
       0,
-      37,
+      41,
       0,
       0,
       0,
-      6,
       5,
-      0
-     ],
-     [
-      3,
-      0,
-      44,
-      1,
-      0,
-      0,
-      0,
+      2,
       0
      ],
      [
       0,
+      0,
+      48,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
       0,
       2,
-      40,
-      2,
       1,
-      3,
-      0
+      37,
+      1,
+      1,
+      5,
+      1
      ],
      [
-      1,
-      4,
+      0,
+      8,
       0,
       1,
       24,
-      6,
-      1,
-      11
+      3,
+      2,
+      10
      ],
      [
       0,
@@ -294,10 +294,10 @@
      ],
      [
       0,
-      12,
-      1,
+      11,
       2,
-      1,
+      3,
+      0,
       0,
       32,
       0
@@ -305,12 +305,12 @@
      [
       0,
       0,
-      3,
-      3,
+      2,
       1,
+      2,
       0,
       0,
-      41
+      43
      ]
     ]
    }
@@ -520,94 +520,94 @@
      ]
     ]
    },
-   "encoder": {
+   "speech": {
     "clips": 1476,
     "speakers": 18,
-    "accuracy": 0.698,
-    "macro_f1": 0.698,
+    "accuracy": 0.791,
+    "macro_f1": 0.792,
     "macro_f1_95ci": [
-     0.662,
-     0.733
+     0.756,
+     0.826
     ],
-    "calibration_error": 0.042,
-    "log_loss": 0.83,
+    "calibration_error": 0.026,
+    "log_loss": 0.606,
     "recall": {
-     "angry": 0.857,
-     "disgust": 0.595,
-     "fearful": 0.532,
-     "happy": 0.706,
-     "neutral": 0.81,
-     "sad": 0.702
+     "angry": 0.885,
+     "disgust": 0.694,
+     "fearful": 0.643,
+     "happy": 0.881,
+     "neutral": 0.898,
+     "sad": 0.762
     },
     "confusion": [
      [
-      216,
+      223,
       0,
-      10,
-      4,
-      9,
       12,
-      1,
-      0
-     ],
-     [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
+      3,
+      8,
+      6,
       0,
       0
      ],
      [
-      16,
       0,
-      150,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      6,
+      0,
+      175,
+      9,
+      9,
+      7,
+      46,
+      0
+     ],
+     [
+      7,
+      0,
       15,
-      8,
-      4,
-      59,
-      0
-     ],
-     [
-      8,
-      0,
+      162,
       13,
-      134,
-      19,
-      19,
-      59,
+      8,
+      47,
       0
      ],
      [
-      20,
+      3,
+      0,
+      2,
+      14,
+      222,
+      9,
+      2,
+      0
+     ],
+     [
+      0,
       0,
       6,
-      17,
-      178,
-      22,
+      1,
+      6,
+      194,
       9,
       0
      ],
      [
+      2,
       0,
-      0,
-      8,
+      28,
+      12,
       1,
-      13,
-      175,
-      19,
-      0
-     ],
-     [
-      1,
-      0,
-      30,
-      16,
-      4,
-      24,
-      177,
+      17,
+      192,
       0
      ],
      [
@@ -830,107 +830,107 @@
      ]
     ]
    },
-   "encoder": {
+   "speech": {
     "clips": 360,
     "speakers": 6,
-    "accuracy": 0.703,
-    "macro_f1": 0.691,
+    "accuracy": 0.778,
+    "macro_f1": 0.77,
     "macro_f1_95ci": [
-     0.618,
-     0.746
+     0.714,
+     0.82
     ],
-    "calibration_error": 0.064,
-    "log_loss": 0.829,
+    "calibration_error": 0.041,
+    "log_loss": 0.62,
     "recall": {
-     "angry": 0.854,
-     "calm": 0.771,
-     "disgust": 0.875,
+     "angry": 0.833,
+     "calm": 0.875,
+     "disgust": 0.979,
      "fearful": 0.646,
-     "happy": 0.5,
-     "neutral": 0.667,
-     "sad": 0.521,
-     "surprise": 0.771
+     "happy": 0.521,
+     "neutral": 0.875,
+     "sad": 0.708,
+     "surprise": 0.833
     },
     "confusion": [
      [
-      41,
-      0,
-      0,
-      2,
+      40,
       0,
       1,
       0,
-      4
+      0,
+      0,
+      0,
+      7
      ],
      [
-      0,
-      37,
-      0,
-      0,
-      1,
-      6,
-      4,
-      0
-     ],
-     [
-      4,
       0,
       42,
       0,
       0,
-      1,
+      0,
+      4,
+      2,
+      0
+     ],
+     [
+      0,
+      0,
+      47,
+      0,
+      0,
+      0,
       1,
       0
      ],
      [
-      2,
       1,
-      2,
+      0,
+      4,
       31,
       3,
-      3,
+      2,
       6,
-      0
-     ],
-     [
-      2,
-      2,
-      1,
-      0,
-      24,
-      6,
-      2,
-      11
+      1
      ],
      [
       0,
-      3,
-      0,
-      0,
-      2,
-      16,
-      3,
-      0
-     ],
-     [
-      0,
-      16,
-      3,
-      2,
-      1,
-      1,
-      25,
-      0
-     ],
-     [
-      2,
-      0,
-      2,
       4,
+      2,
+      2,
+      25,
+      7,
+      0,
+      8
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      21,
+      3,
+      0
+     ],
+     [
+      0,
+      10,
+      1,
       3,
       0,
       0,
-      37
+      34,
+      0
+     ],
+     [
+      1,
+      0,
+      3,
+      2,
+      2,
+      0,
+      0,
+      40
      ]
     ]
    }
@@ -1038,94 +1038,94 @@
      ]
     ]
    },
-   "encoder": {
+   "speech": {
     "clips": 1476,
     "speakers": 18,
-    "accuracy": 0.638,
-    "macro_f1": 0.638,
+    "accuracy": 0.768,
+    "macro_f1": 0.769,
     "macro_f1_95ci": [
-     0.604,
-     0.667
+     0.733,
+     0.801
     ],
-    "calibration_error": 0.04,
-    "log_loss": 0.977,
+    "calibration_error": 0.026,
+    "log_loss": 0.657,
     "recall": {
-     "angry": 0.754,
-     "disgust": 0.536,
-     "fearful": 0.44,
-     "happy": 0.607,
-     "neutral": 0.759,
-     "sad": 0.75
+     "angry": 0.845,
+     "disgust": 0.683,
+     "fearful": 0.603,
+     "happy": 0.869,
+     "neutral": 0.889,
+     "sad": 0.738
     },
     "confusion": [
      [
-      190,
+      213,
       0,
-      26,
-      4,
-      17,
-      14,
-      1,
-      0
-     ],
-     [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
+      16,
+      7,
+      7,
+      9,
       0,
       0
      ],
      [
-      14,
       0,
-      135,
-      14,
-      4,
-      10,
-      75,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
       0
      ],
      [
       9,
-      1,
-      19,
-      111,
-      22,
-      19,
-      71,
-      0
-     ],
-     [
-      19,
       0,
-      20,
-      29,
-      153,
-      23,
+      172,
+      7,
       8,
+      7,
+      49,
       0
      ],
      [
-      3,
+      6,
       0,
-      12,
+      15,
+      152,
+      15,
+      10,
+      54,
+      0
+     ],
+     [
+      2,
+      0,
+      7,
+      13,
+      219,
+      7,
+      4,
+      0
+     ],
+     [
+      0,
+      0,
+      5,
       1,
-      8,
-      164,
-      28,
-      0
-     ],
-     [
-      0,
-      0,
-      22,
+      7,
+      192,
       11,
-      3,
+      0
+     ],
+     [
+      0,
+      0,
       27,
-      189,
+      10,
+      3,
+      26,
+      186,
       0
      ],
      [
@@ -1175,47 +1175,47 @@
     "accuracy_when_answered": 0.888
    }
   ],
-  "encoder": [
+  "speech": [
    {
     "threshold": 0.0,
     "answered": 1.0,
-    "accuracy_when_answered": 0.681
+    "accuracy_when_answered": 0.781
    },
    {
     "threshold": 0.4,
-    "answered": 0.897,
-    "accuracy_when_answered": 0.718
+    "answered": 0.971,
+    "accuracy_when_answered": 0.796
    },
    {
     "threshold": 0.5,
-    "answered": 0.753,
-    "accuracy_when_answered": 0.76
+    "answered": 0.907,
+    "accuracy_when_answered": 0.82
    },
    {
     "threshold": 0.6,
-    "answered": 0.597,
-    "accuracy_when_answered": 0.807
+    "answered": 0.803,
+    "accuracy_when_answered": 0.854
    },
    {
     "threshold": 0.7,
-    "answered": 0.456,
-    "accuracy_when_answered": 0.856
+    "answered": 0.712,
+    "accuracy_when_answered": 0.886
    },
    {
     "threshold": 0.8,
-    "answered": 0.321,
-    "accuracy_when_answered": 0.904
+    "answered": 0.593,
+    "accuracy_when_answered": 0.917
    }
   ]
  },
  "split_effect": {
   "new_speakers": {
-   "accuracy": 0.763,
-   "macro_f1": 0.758
+   "accuracy": 0.823,
+   "macro_f1": 0.818
   },
   "random_split": {
-   "accuracy": 0.882,
-   "macro_f1": 0.877
+   "accuracy": 0.912,
+   "macro_f1": 0.908
   }
  },
  "unseen_dataset": {
@@ -1237,34 +1237,34 @@
     "accuracy_when_answered": 0.23
    }
   },
-  "encoder": {
+  "speech": {
    "ravdess to crema-d": {
-    "accuracy": 0.306,
-    "macro_f1": 0.302,
-    "calibration_error": 0.146,
+    "accuracy": 0.336,
+    "macro_f1": 0.437,
+    "calibration_error": 0.329,
     "threshold": 0.5,
-    "answered": 0.321,
-    "accuracy_when_answered": 0.426
+    "answered": 0.716,
+    "accuracy_when_answered": 0.337
    },
    "crema-d to ravdess": {
-    "accuracy": 0.341,
-    "macro_f1": 0.3,
-    "calibration_error": 0.379,
+    "accuracy": 0.504,
+    "macro_f1": 0.458,
+    "calibration_error": 0.255,
     "threshold": 0.5,
-    "answered": 0.799,
-    "accuracy_when_answered": 0.374
+    "answered": 0.841,
+    "accuracy_when_answered": 0.55
    }
   }
  },
  "speed": {
   "small": {
-   "p50_ms": 25.1,
-   "p95_ms": 38.5,
+   "p50_ms": 26.9,
+   "p95_ms": 44.3,
    "clips": 200
   },
-  "encoder": {
-   "p50_ms": 202.2,
-   "p95_ms": 282.5,
+  "speech": {
+   "p50_ms": 276.2,
+   "p95_ms": 419.7,
    "clips": 200
   }
  }

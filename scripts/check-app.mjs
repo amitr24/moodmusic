@@ -4,7 +4,8 @@
  * The browser recording, WAV conversion, API and mood model are all real. Only Spotify is
  * replaced, by api/mock_spotify.py. Pass a speech WAV in VOICE_FILE to try a real voice;
  * otherwise a synthetic one is used, so the predicted mood itself means nothing.
- * MOOD_MODEL=small checks the built-in model even when the speech encoder is installed.
+ * With VOICE_FILE and the speech model, VOICE_TEXT is a phrase the page must show as heard.
+ * MOOD_MODEL=small checks the built-in model even when the speech model is installed.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -37,6 +38,14 @@ for (let i = 0; i < 240 && !health && !exited; i += 1) {
   health = await fetch(`${apiUrl}/health`).then((r) => r.json()).catch(() => sleep(250));
 }
 
+// Words load after moods, so wait for them where they are expected.
+const wantsWords = health?.model === "speech" && process.env.SPEECH_TO_TEXT !== "off";
+for (let i = 0; i < 480 && wantsWords && !health.speech_to_text && !exited; i += 1) {
+  await sleep(250);
+  health = await fetch(`${apiUrl}/health`).then((r) => r.json());
+}
+const heard = wantsWords && process.env.VOICE_FILE && process.env.VOICE_TEXT;
+
 const songs = "document.querySelectorAll('main li').length";
 const answered = (page) =>
   page.until("/You sound|Not sure/.test(document.body.innerText)", "an answer from the model");
@@ -44,7 +53,8 @@ const answered = (page) =>
 let failed = 0;
 try {
   if (!health) throw new Error("The API did not start.");
-  console.log(`API ready, ${health.model} model`);
+  if (wantsWords && !health.speech_to_text) throw new Error("Speech to text did not start.");
+  console.log(`API ready, ${health.model} model, speech to text ${health.speech_to_text ? "on" : "off"}`);
   failed += await withBrowser(async ({ openPage: open, origin, requested }) => {
     const results = await runChecks({
       "voice: recording is analyzed and leads to songs": async (openPage) => {
@@ -66,6 +76,20 @@ try {
         equal(await page.run("document.querySelector('main li a').hostname"), "music.invalid", "song host");
         await silent(page);
       },
+      ...(heard && {
+        "words: the page shows what was said": async (openPage) => {
+          const page = await openPage();
+          await page.record();
+          await sleep(4500);
+          await page.key("Enter");
+          await answered(page);
+          await page.until(
+            `document.body.innerText.toLowerCase().includes(${JSON.stringify(heard.toLowerCase())})`,
+            `the words "${heard}"`
+          );
+          console.log(`      ${await page.run("document.querySelector('main').innerText.match(/You said.*|Your words say.*/g)?.join(' / ')")}`);
+        },
+      }),
       "focus: an old song link is focused when a recording ends": async (openPage) => {
         const page = await openPage();
         await page.tabTo("Sad");

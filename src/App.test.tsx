@@ -348,4 +348,46 @@ describe("mood choice", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Clear likes and skips" })).toBeNull();
   });
+
+  describe("words", () => {
+    const answer = (mood: string | null, text: string, named: string | null) =>
+      fetchMock.mockImplementation((url: string) => {
+        if (url.endsWith("/transcribe")) return json({ text, emotion: named });
+        if (url.endsWith("/predict-emotion")) {
+          return json({ emotion: mood, confidence: 0.6, candidates: ["sad", "calm"], can_transcribe: true });
+        }
+        return json({ tracks });
+      });
+
+    it("shows what was said, and offers the mood the speaker named", async () => {
+      answer("sad", "I'm so happy today.", "happy");
+      render(<App />);
+      await record();
+      expect(screen.getByText("You said: “I'm so happy today.”")).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "You sound sad" })).toBeTruthy();
+      await press("Your words say happy. Use that instead");
+      expect(screen.getByRole("heading", { name: "Your pick: happy" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Your words say/ })).toBeNull();
+    });
+
+    it("helps when the voice alone was not clear", async () => {
+      answer(null, "I feel really down.", "sad");
+      render(<App />);
+      await record();
+      await press("Your words say sad. Use that instead");
+      expect(screen.getByRole("heading", { name: "Your pick: sad" })).toBeTruthy();
+    });
+
+    it("carries on quietly when the words fail", async () => {
+      fetchMock
+        .mockReturnValueOnce(json({ emotion: "sad", confidence: 0.8, candidates: ["sad"], can_transcribe: true }))
+        .mockImplementation((url: string) =>
+          url.endsWith("/transcribe") ? json({}, 500) : json({ tracks }));
+      render(<App />);
+      await record();
+      expect(screen.getAllByRole("listitem")).toHaveLength(1);
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByText(/You said/)).toBeNull();
+    });
+  });
 });

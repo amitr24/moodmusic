@@ -130,6 +130,16 @@ const failed = await withBrowser(async ({ openPage: open, origin, requested }) =
       equal(await has(page, "Your pick: calm"), true, "picked mood shown");
       await micFocused(page);
     },
+    "words: shows them, and offers the mood they name": async (openPage) => {
+      const page = await openPage("?emotion=sad&words=happy");
+      await finish(page);
+      await page.until("document.body.innerText.includes(\"I'm happy today.\")", "the sample words");
+      await page.tabTo("Your words say happy");
+      await page.key("Enter");
+      await page.until("document.body.innerText.includes('Your pick: happy')", "the named mood");
+      await page.until("document.body.innerText.includes('Orange Bicycle')", "happy songs");
+      await micFocused(page);
+    },
     "correction: replaces the mood and its songs": async (openPage) => {
       const page = await openPage("?emotion=sad");
       await finish(page);

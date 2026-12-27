@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
-import { fetchSongs, predictEmotion, UserFacingError } from "./api";
+import { fetchSongs, predictEmotion, transcribe, UserFacingError } from "./api";
 import { EmotionDisplay } from "./components/EmotionDisplay";
 import { MoodPicker } from "./components/MoodPicker";
 import { RecordingProgress } from "./components/RecordingProgress";
@@ -11,7 +11,7 @@ import {
   Feedback, loadFeedback, NO_FEEDBACK, rankSongs, saveFeedback, toggleLike, toggleSkip,
 } from "./ranking";
 import { emotionThemes, startTheme } from "./themes";
-import { Emotion, MoodResult, Song } from "./types";
+import { Emotion, MoodResult, Song, Words } from "./types";
 import { MAX_RECORDING_MS, RecorderPhase, useRecorder } from "./useRecorder";
 
 type Activity = "idle" | "analyzing" | "loadingSongs";
@@ -41,6 +41,7 @@ function App() {
   const [result, setResult] = useState<MoodResult | null>(null);
   /** The likeliest moods when the model was not sure enough to choose one. */
   const [unsure, setUnsure] = useState<Emotion[] | null>(null);
+  const [words, setWords] = useState<Words | null>(null);
   const [songs, setSongs] = useState<Song[] | null>(null);
   /** Songs were found, but the listener has skipped them all for this mood. */
   const [allSkipped, setAllSkipped] = useState(false);
@@ -48,6 +49,7 @@ function App() {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(loadFeedback);
   const requestRef = useRef<AbortController | null>(null);
+  const wordsRef = useRef<AbortController | null>(null);
   const micRef = useRef<HTMLButtonElement>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
 
@@ -58,7 +60,21 @@ function App() {
     setFailure(null);
     return requestRef.current.signal;
   };
-  useEffect(() => () => requestRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      requestRef.current?.abort();
+      wordsRef.current?.abort();
+    },
+    []
+  );
+
+  /** Runs beside everything else, so slow words never delay the mood or the songs. */
+  const loadWords = async (recording: Blob) => {
+    const controller = new AbortController();
+    wordsRef.current = controller;
+    const heard = await transcribe(recording, controller.signal);
+    if (!controller.signal.aborted) setWords(heard);
+  };
 
   const loadSongs = async (mood: Emotion, signal: AbortSignal) => {
     setActivity("loadingSongs");
@@ -81,13 +97,18 @@ function App() {
 
   const analyze = async (recording: Blob) => {
     const signal = beginRequest();
+    wordsRef.current?.abort();
     setResult(null);
     setUnsure(null);
+    setWords(null);
     setSongs(null);
     setActivity("analyzing");
     try {
-      const { mood, confidence, candidates } = await predictEmotion(recording, signal);
+      const { mood, confidence, candidates, canTranscribe } = await predictEmotion(
+        recording, signal
+      );
       if (signal.aborted) return;
+      if (canTranscribe) void loadWords(recording);
       if (!mood) {
         setUnsure(candidates);
         setActivity("idle");
@@ -169,6 +190,17 @@ function App() {
   if (!status && !failure) status = "Ready when you are.";
 
   const theme = result ? emotionThemes[result.mood] : startTheme;
+  const named = words?.mood && words.mood !== result?.mood ? words.mood : null;
+  const spokenWords = (
+    <div aria-live="polite" className="text-center">
+      {words && <p className="mt-3 break-words">You said: “{words.text}”</p>}
+      {named && (
+        <button type="button" onClick={() => pickMood(named)} className={`mt-3 ${secondaryButton}`}>
+          Your words say {MOODS[named].adjective}. Use that instead
+        </button>
+      )}
+    </div>
+  );
   const hasFeedback = feedback.likedArtists.length > 0 || feedback.skipped.length > 0;
 
   return (
@@ -179,8 +211,8 @@ function App() {
       <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 px-4 py-8 sm:py-12">
         {DEMO_MODE && (
           <p className="rounded-lg border border-current px-4 py-2 text-center text-sm">
-            Demo mode: the mood and songs are samples. Your recording stays in this browser and is
-            not analyzed.
+            Demo mode: the mood, words and songs are samples. Your recording stays in this browser
+            and is not analyzed.
           </p>
         )}
 
@@ -250,6 +282,7 @@ function App() {
         {result && (
           <div className="w-full max-w-xl text-center">
             <EmotionDisplay {...result} />
+            {spokenWords}
             <details className="mt-3">
               <summary className="inline-block min-h-[44px] cursor-pointer rounded-lg px-3 py-2 underline underline-offset-4">
                 Not right? Pick another mood
@@ -292,6 +325,7 @@ function App() {
               {unsure ? "Which is closest?" : "Or pick a mood yourself"}
             </h2>
             <MoodPicker first={unsure ?? []} selected={null} onPick={pickMood} />
+            {unsure && spokenWords}
           </section>
         )}
       </div>

@@ -4,6 +4,7 @@ Each clip is used twice: as recorded ("studio"), and with noise and filtering ("
 Finished parts are saved as they complete, so an interrupted run continues where it stopped.
 """
 import hashlib
+import inspect
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -11,19 +12,19 @@ from pathlib import Path
 
 import numpy as np
 
-from api import audio, encoder
+from api import audio, speech
 from ml import augment
 from ml.data import LABELS, load_clips
 from ml.download_data import DATA_DIR
 
 PART = 400
-WORKERS = max(1, min(4, (os.cpu_count() or 2) // 2))
-_encoder = None
+CORES = os.cpu_count() or 2
+_speech = None
 
 
 def _start_worker() -> None:
-    global _encoder
-    _encoder = encoder.Encoder(threads=1)
+    global _speech
+    _speech = speech.SpeechModel(speech.installed_path(), threads=max(1, CORES // 2 - 1))
 
 
 def _load(path: Path, condition: str) -> np.ndarray:
@@ -35,33 +36,37 @@ def _features(path: Path, condition: str) -> np.ndarray:
     return audio.features(_load(path, condition))
 
 
-def _embedding(path: Path, condition: str) -> np.ndarray:
-    return _encoder.embed(_load(path, condition))
+def _tone(path: Path, condition: str) -> np.ndarray:
+    return _speech.tone(_load(path, condition))
 
 
-def _version(files: list[str], names: list[str]) -> str:
+def _version(sources: list, names: list[str]) -> str:
     """Changes when the audio code or the clip list changes, so old results are not reused."""
     digest = hashlib.sha256("".join(names).encode())
-    for file in files:
-        digest.update(Path(file).read_bytes().replace(b"\r\n", b"\n"))
+    for source in sources:
+        digest.update((source if isinstance(source, str) else inspect.getsource(source)).encode())
     return digest.hexdigest()[:12]
 
 
 def _table(kind: str, condition: str) -> np.ndarray:
     paths = [clip.path for clip in load_clips()]
-    compute, start, sources = {
-        "small": (_features, None, [audio.__file__]),
-        "encoder": (_embedding, _start_worker, [audio.__file__, encoder.__file__]),
+    compute, start, workers, sources = {
+        "small": (_features, None, max(1, min(4, CORES // 2)), [audio]),
+        # Two workers, because each holds the speech model in memory.
+        "speech": (_tone, _start_worker, 2, [
+            audio, speech.SpeechModel._inputs, speech.SpeechModel.tone,
+            f"{speech.REVISION} {speech.MOOD_LAYERS}",
+        ]),
     }[kind]
     if condition == "everyday":
-        sources.append(augment.__file__)
+        sources.append(augment)
     folder = DATA_DIR / f"{kind}-{condition}-{_version(sources, [path.name for path in paths])}"
     folder.mkdir(exist_ok=True)
     began, parts, pool = time.time(), [], None
     for first in range(0, len(paths), PART):
         part = folder / f"{first:05d}.npy"
         if not part.exists():
-            pool = pool or ProcessPoolExecutor(WORKERS, initializer=start)
+            pool = pool or ProcessPoolExecutor(workers, initializer=start)
             batch = paths[first:first + PART]
             rows = np.stack(list(pool.map(compute, batch, [condition] * len(batch), chunksize=8)))
             np.save(part, rows.astype(np.float32))
@@ -74,7 +79,7 @@ def _table(kind: str, condition: str) -> np.ndarray:
 
 
 def load_table(kind: str, condition: str = "studio") -> dict[str, np.ndarray]:
-    """`kind` is "small" (hand-built features) or "encoder" (wav2vec 2.0 embeddings)."""
+    """`kind` is "small" (hand-built features) or "speech" (Qwen3-ASR's audio encoder)."""
     clips = load_clips()
     return {
         "x": _table(kind, condition),
@@ -94,6 +99,6 @@ def load_both(kind: str) -> dict[str, np.ndarray]:
 
 
 if __name__ == "__main__":
-    for name in ("small", "encoder"):
+    for name in ("small", "speech"):
         for setting in ("studio", "everyday"):
             print(name, setting, load_table(name, setting)["x"].shape)
