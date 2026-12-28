@@ -1,6 +1,6 @@
 # Mood Music report, 2026-12-27
 
-Mood Music now uses Qwen3-ASR 0.6B, a 2026 speech recognition model, to hear both the mood and the words on the laptop. Everything is committed locally and nothing has been pushed.
+Mood Music now uses Qwen3-ASR 0.6B, a 2026 speech recognition model, to hear both the mood and the words on the laptop. The work is on the `tested-speech-model` branch.
 
 **Hugging Face token:** Amit revoked it on 2026-12-26. It is also gone from `notebooks/audioEmotion.ipynb`, which now reads an optional `HF_TOKEN` environment variable. The old text remains in public Git history.
 
@@ -30,7 +30,7 @@ Per-mood recall, confusion matrices and every other score are in `ml/RESULTS.md`
 
 - The page shows "You said: …" after the mood. If the speaker names a different mood than they sound, it offers that mood and leaves the choice to them.
 - On 100 validation clips, 98 were written down perfectly, and 93 with added noise. Word error rates were 0.6% and 2.2%. The clips repeat only 14 short sentences, so free speech will be harder.
-- Words took about 3.5 seconds per clip on battery. The mood does not wait for them.
+- Words take about 3.3 seconds per clip on battery, 17% less than before, with the same text on all 30 clips compared. Most of that is the processor writing one word piece at a time. The mood does not wait for the words.
 - 8-bit weights would save memory but garbled about a quarter of the transcripts, so the app uses the released precision.
 
 ## What changed in the app
@@ -70,11 +70,6 @@ Per-mood recall, confusion matrices and every other score are in `ml/RESULTS.md`
 - **Calm and surprise** come from 24 actors saying two sentences.
 - **Song choice is not evaluated.** Each mood is still a Spotify search such as `mood sad`.
 - **Not tested:** real Spotify results (no keys here), a person speaking into a real microphone, Safari and Firefox, a screen reader, and a clean Python install (this used packages already on the laptop).
-
-## Decisions for Amit
-
-- **Licenses:** RAVDESS allows only non-commercial use, so the trained models should be treated the same way. The repository has no license of its own.
-- **Credit:** much of the original code is by abhipa871, so agree on credit before showing this as a portfolio piece.
 
 ## Files to review
 

@@ -16,6 +16,8 @@ MODEL_ID = "Qwen/Qwen3-ASR-0.6B-hf"
 REVISION = "7f1569a48a89f3e3f4dc3a5c9d28bddd903bc76c"
 MOOD_LAYERS = 12  # Best on validation speakers. See ml/README.md.
 MAX_WORD_TOKENS = 128
+THREADS = 4  # Faster than 2, 3, 6 or 8 on the 8-core laptop this was tuned on.
+LIKELY_START = "language English<asr_text>"  # The model names the language before the words.
 
 
 @dataclass(frozen=True)
@@ -44,7 +46,7 @@ def install() -> None:
 class SpeechModel:
     """Hears tone as soon as it is created. Words need `load_words` first."""
 
-    def __init__(self, path: str, threads: int | None = None):
+    def __init__(self, path: str, threads: int = THREADS):
         import torch
         from safetensors import safe_open
         from transformers import AutoConfig, AutoProcessor
@@ -53,8 +55,7 @@ class SpeechModel:
         )
 
         self.torch, self.path = torch, path
-        if threads:
-            torch.set_num_threads(threads)
+        torch.set_num_threads(threads)
         self.processor = AutoProcessor.from_pretrained(path, local_files_only=True)
         config = AutoConfig.from_pretrained(path, local_files_only=True).audio_config
         prefix = "model.audio_tower."
@@ -115,12 +116,36 @@ class SpeechModel:
         writer.model.multi_modal_projector.float()
         self._writer = writer
 
+    def _tokens(self, inputs) -> list[int]:
+        """The model's most likely tokens, as its own `generate` would pick them.
+
+        Each token normally takes a pass of its own. The likely start is added to the first pass
+        instead, and the part the model agrees with is kept, which saves up to three passes.
+        """
+        torch, model = self.torch, self._writer
+        guess = self.processor.tokenizer.encode(LIKELY_START, add_special_tokens=False)
+        ids = torch.cat([inputs["input_ids"], torch.tensor([guess])], dim=1)
+        with torch.inference_mode():
+            output = model(**{**inputs, "input_ids": ids, "attention_mask": torch.ones_like(ids)},
+                           use_cache=True, logits_to_keep=len(guess) + 1)
+            choices = output.logits[0].argmax(-1).tolist()
+            agreed = 0
+            while agreed < len(guess) and choices[agreed] == guess[agreed]:
+                agreed += 1
+            cache = output.past_key_values
+            if agreed < len(guess):
+                cache.crop(agreed - len(guess))  # Forgets the part of the guess that was wrong.
+            tokens, following = guess[:agreed], choices[agreed]
+            ends = model.generation_config.eos_token_id
+            while following not in ends and len(tokens) < MAX_WORD_TOKENS:
+                tokens.append(following)
+                output = model(input_ids=torch.tensor([[following]]), past_key_values=cache,
+                               use_cache=True, logits_to_keep=1)
+                following = int(output.logits[0, -1].argmax())
+        return tokens
+
     def write(self, wave: np.ndarray) -> Heard:
-        inputs = self._inputs(wave)
-        with self.torch.inference_mode():
-            written = self._writer.generate(
-                **inputs, max_new_tokens=MAX_WORD_TOKENS, do_sample=False)
-        new = written[:, inputs["input_ids"].shape[1]:]
+        new = self.torch.tensor([self._tokens(self._inputs(wave))])
         result = self.processor.decode(new, return_format="parsed")[0]
         return Heard(result["transcription"].strip(), result["language"])
 

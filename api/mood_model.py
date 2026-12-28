@@ -50,7 +50,7 @@ class MoodModel:
     Set MOOD_MODEL to "small" or "speech" to choose.
     """
 
-    def __init__(self, kind: str | None = None, threads: int | None = None):
+    def __init__(self, kind: str | None = None, threads: int = speech.THREADS):
         kind = kind or os.environ.get("MOOD_MODEL")
         path = None if kind == "small" else speech.installed_path()
         self.kind = kind or ("speech" if path else "small")
