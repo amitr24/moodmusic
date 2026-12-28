@@ -1,229 +1,335 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Mic, MicOff, Music } from "lucide-react";
-import { Emotion } from "./types";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Mic, Square } from "lucide-react";
+import { fetchSongs, predictEmotion, transcribe, UserFacingError } from "./api";
 import { EmotionDisplay } from "./components/EmotionDisplay";
-import { API_BASE_URL } from "./env";
+import { MoodPicker } from "./components/MoodPicker";
+import { RecordingProgress } from "./components/RecordingProgress";
+import { SongList } from "./components/SongList";
+import { DEMO_MODE } from "./env";
+import { MOODS } from "./moods";
+import {
+  Feedback, loadFeedback, NO_FEEDBACK, rankSongs, saveFeedback, toggleLike, toggleSkip,
+} from "./ranking";
+import { emotionThemes, startTheme } from "./themes";
+import { Emotion, MoodResult, Song, Words } from "./types";
+import { MAX_RECORDING_MS, RecorderPhase, useRecorder } from "./useRecorder";
 
-const emotionThemes = {
-  happy: {
-    background: "bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-400",
-    text: "text-yellow-900",
-    accent: "bg-yellow-500 shadow-lg shadow-yellow-500/50",
-    ring: "ring-yellow-400",
-  },
-  sad: {
-    background: "bg-gradient-to-br from-blue-400 via-blue-500 to-blue-600",
-    text: "text-white",
-    accent: "bg-blue-500 shadow-lg shadow-blue-500/50",
-    ring: "ring-blue-400",
-  },
-  angry: {
-    background: "bg-gradient-to-br from-red-500 via-red-600 to-red-700",
-    text: "text-white",
-    accent: "bg-red-600 shadow-lg shadow-red-500/50",
-    ring: "ring-red-400",
-  },
-  calm: {
-    background: "bg-gradient-to-br from-green-300 via-green-400 to-green-500",
-    text: "text-green-900",
-    accent: "bg-green-500 shadow-lg shadow-green-500/50",
-    ring: "ring-green-400",
-  },
-  fearful: {
-    background: "bg-gradient-to-br from-gray-700 via-gray-800 to-black",
-    text: "text-white",
-    accent: "bg-gray-900 shadow-lg shadow-gray-600/50",
-    ring: "ring-gray-400",
-  },
-  surprise: {
-    background: "bg-gradient-to-br from-pink-300 via-purple-400 to-indigo-500",
-    text: "text-white",
-    accent: "bg-indigo-500 shadow-lg shadow-purple-500/50",
-    ring: "ring-indigo-400",
-  },
-  disgust: {
-    background: "bg-gradient-to-br from-lime-400 via-green-600 to-emerald-800",
-    text: "text-white",
-    accent: "bg-lime-600 shadow-lg shadow-lime-400/50",
-    ring: "ring-lime-500",
-  },
+type Activity = "idle" | "analyzing" | "loadingSongs";
+
+interface Failure {
+  message: string;
+  retry?: () => void;
+}
+
+const PHASE_STATUS: Record<RecorderPhase, string> = {
+  idle: "",
+  requesting: "Waiting for the microphone. Choose Allow if your browser asks.",
+  recording: "Recording. Speak naturally, then select stop.",
+  stopping: "Finishing the recording…",
 };
 
-interface SpotifySong {
-  title: string;
-  artist: string;
-  url: string;
+const secondaryButton =
+  "min-h-[44px] px-4 py-2 rounded-lg border-2 border-current font-semibold hover:bg-white/20 transition-colors";
+
+function messageFor(error: unknown): string {
+  if (error instanceof UserFacingError) return error.message;
+  console.error(error);
+  return "Something went wrong. Please try again.";
 }
 
 function App() {
-  const [isListening, setIsListening] = useState(false);
+  const [result, setResult] = useState<MoodResult | null>(null);
+  /** The likeliest moods when the model was not sure enough to choose one. */
+  const [unsure, setUnsure] = useState<Emotion[] | null>(null);
+  const [words, setWords] = useState<Words | null>(null);
+  const [songs, setSongs] = useState<Song[] | null>(null);
+  /** Songs were found, but the listener has skipped them all for this mood. */
+  const [allSkipped, setAllSkipped] = useState(false);
+  const [activity, setActivity] = useState<Activity>("idle");
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [feedback, setFeedback] = useState<Feedback>(loadFeedback);
+  const requestRef = useRef<AbortController | null>(null);
+  const wordsRef = useRef<AbortController | null>(null);
+  const micRef = useRef<HTMLButtonElement>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+  /** Cancels any earlier request, so a slow answer cannot replace a newer one. */
+  const beginRequest = () => {
+    requestRef.current?.abort();
+    requestRef.current = new AbortController();
+    setFailure(null);
+    return requestRef.current.signal;
+  };
+  useEffect(
+    () => () => {
+      requestRef.current?.abort();
+      wordsRef.current?.abort();
+    },
+    []
+  );
 
-  const [emotion, setEmotion] = useState<Emotion | null>(null);
+  /** Runs beside everything else, so slow words never delay the mood or the songs. */
+  const loadWords = async (recording: Blob) => {
+    const controller = new AbortController();
+    wordsRef.current = controller;
+    const heard = await transcribe(recording, controller.signal);
+    if (!controller.signal.aborted) setWords(heard);
+  };
 
-  const [recommendedTracks, setRecommendedTracks] = useState<SpotifySong[]>([]);
+  const loadSongs = async (mood: Emotion, signal: AbortSignal) => {
+    setActivity("loadingSongs");
+    try {
+      const found = await fetchSongs(mood, signal);
+      if (signal.aborted) return;
+      // Read again, because feedback may have changed while the songs were loading.
+      const ranked = rankSongs(found, loadFeedback(), mood);
+      setSongs(ranked);
+      setAllSkipped(found.length > 0 && ranked.length === 0);
+    } catch (error) {
+      if (signal.aborted) return;
+      setFailure({
+        message: messageFor(error),
+        retry: () => void loadSongs(mood, beginRequest()),
+      });
+    }
+    setActivity("idle");
+  };
 
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
-  useEffect(() => {
-    setIsInitialLoad(false);
-  }, []);
-
-  useEffect(() => {
-    const fetchSpotifySongs = async () => {
-      if (!emotion) {
-        setRecommendedTracks([]);
+  const analyze = async (recording: Blob) => {
+    const signal = beginRequest();
+    wordsRef.current?.abort();
+    setResult(null);
+    setUnsure(null);
+    setWords(null);
+    setSongs(null);
+    setActivity("analyzing");
+    try {
+      const { mood, confidence, candidates, canTranscribe } = await predictEmotion(
+        recording, signal
+      );
+      if (signal.aborted) return;
+      if (canTranscribe) void loadWords(recording);
+      if (!mood) {
+        setUnsure(candidates);
+        setActivity("idle");
         return;
       }
-      try {
-        const res = await fetch(
-          `${API_BASE_URL}/spotify-songs?emotion=${emotion}`
-        );
-        const data = await res.json();
-        setRecommendedTracks(data.tracks || []);
-      } catch (err) {
-        console.error("Error fetching Spotify songs:", err);
-      }
-    };
-
-    fetchSpotifySongs();
-  }, [emotion]);
-
-  const toggleListening = async () => {
-    const newState = !isListening;
-    setIsListening(newState);
-
-    if (!newState) {
-      mediaRecorderRef.current?.stop();
-    } else {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-        });
-        const mediaRecorder = new MediaRecorder(stream);
-        chunksRef.current = [];
-
-        mediaRecorder.ondataavailable = (e) => {
-          if (e.data.size > 0) {
-            chunksRef.current.push(e.data);
-          }
-        };
-
-        mediaRecorder.onstop = async () => {
-          const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-          const formData = new FormData();
-          formData.append("file", blob, "recording.webm");
-
-          try {
-            const res = await fetch(`${API_BASE_URL}/predict-emotion`, {
-              method: "POST",
-              body: formData,
-            });
-            const data = await res.json();
-            if (data.emotion) {
-              setEmotion(data.emotion);
-            }
-          } catch (err) {
-            console.error("Upload error:", err);
-          }
-        };
-
-        mediaRecorder.start();
-        mediaRecorderRef.current = mediaRecorder;
-      } catch (error) {
-        console.error("Microphone access error:", error);
-      }
+      setResult({ mood, confidence, source: "voice" });
+      await loadSongs(mood, signal);
+    } catch (error) {
+      if (signal.aborted) return;
+      setActivity("idle");
+      setFailure({ message: messageFor(error), retry: () => void analyze(recording) });
     }
   };
 
-  const theme = emotion ? emotionThemes[emotion] : emotionThemes.calm;
+  const pickMood = (mood: Emotion) => {
+    if (result?.mood === mood && songs) return;
+    const signal = beginRequest();
+    setUnsure(null);
+    setSongs(null);
+    setResult({ mood, source: "picked" });
+    void loadSongs(mood, signal);
+  };
+
+  const updateFeedback = (next: Feedback) => {
+    setFeedback(next);
+    saveFeedback(next);
+  };
+  const clearFeedback = () => {
+    updateFeedback(NO_FEEDBACK);
+    // With every song skipped the list is empty, so bring the songs back.
+    if (result && !songs?.length) void loadSongs(result.mood, beginRequest());
+  };
+
+  const { phase, progress, start, stop, cancel } = useRecorder({
+    onRecording: (recording) => void analyze(recording),
+    onError: (message) => setFailure({ message }),
+  });
+
+  // Discard, Try again and old song links can disappear while focused. Without this,
+  // keyboard users would be sent back to the top of the page.
+  useLayoutEffect(() => {
+    if (!lastFocusedRef.current || lastFocusedRef.current.isConnected) return;
+    lastFocusedRef.current = null;
+    if (document.activeElement === document.body) micRef.current?.focus();
+  });
+
+  const isRecording = phase === "recording";
+  const isBusy = phase === "requesting" || phase === "stopping" || activity === "analyzing";
+  const toggleRecording = () => {
+    if (isBusy) return;
+    if (isRecording) {
+      stop();
+      return;
+    }
+    setFailure(null);
+    void start();
+  };
+  const cancelAnalysis = () => {
+    requestRef.current?.abort();
+    setActivity("idle");
+  };
+
+  const names = (unsure ?? []).map((mood) => MOODS[mood].adjective).join(" or ");
+  let status = PHASE_STATUS[phase];
+  if (!status && activity === "analyzing") status = "Listening for your mood…";
+  if (!status && activity === "loadingSongs") status = "Finding songs…";
+  if (!status && unsure) {
+    status = names
+      ? `Not sure about that one. You might sound ${names}. Pick the closest mood below.`
+      : "Not sure about that one. Pick the closest mood below.";
+  }
+  if (!status && songs) {
+    status = songs.length
+      ? `${songs.length} song suggestion${songs.length === 1 ? "" : "s"} ready.`
+      : allSkipped
+        ? "You have skipped every song for this mood."
+        : "No songs were found for this mood.";
+  }
+  if (!status && !failure) status = "Ready when you are.";
+
+  const theme = result ? emotionThemes[result.mood] : startTheme;
+  const named = words?.mood && words.mood !== result?.mood ? words.mood : null;
+  const spokenWords = (
+    <div aria-live="polite" className="text-center">
+      {words && <p className="mt-3 break-words">You said: “{words.text}”</p>}
+      {named && (
+        <button type="button" onClick={() => pickMood(named)} className={`mt-3 ${secondaryButton}`}>
+          Your words say {MOODS[named].adjective}. Use that instead
+        </button>
+      )}
+    </div>
+  );
+  const hasFeedback = feedback.likedArtists.length > 0 || feedback.skipped.length > 0;
 
   return (
-    <div
-      className={`min-h-screen ${theme.background} ${theme.text} transition-all duration-700`}
+    <main
+      onFocus={(event) => (lastFocusedRef.current = event.target)}
+      className={`min-h-screen ${theme.background} ${theme.text} transition-colors duration-700`}
     >
-      <div className="container mx-auto px-4 py-12 relative">
-        <div
-          className={`flex flex-col items-center gap-8 transition-opacity duration-500 ${
-            isInitialLoad ? "opacity-0" : "opacity-100"
+      <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 px-4 py-8 sm:py-12">
+        {DEMO_MODE && (
+          <p className="rounded-lg border border-current px-4 py-2 text-center text-sm">
+            Demo mode: the mood, words and songs are samples. Your recording stays in this browser
+            and is not analyzed.
+          </p>
+        )}
+
+        <header className="space-y-2 text-center">
+          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Mood Music</h1>
+          <p className="text-lg">
+            Record up to {MAX_RECORDING_MS / 1000} seconds of your voice. Get songs that match how
+            you sound.
+          </p>
+        </header>
+
+        <button
+          ref={micRef}
+          type="button"
+          onClick={toggleRecording}
+          // aria-disabled keeps keyboard focus here while the recording is processed.
+          aria-disabled={isBusy}
+          className={`flex flex-col items-center gap-3 rounded-2xl p-3 text-lg font-semibold ${
+            isBusy ? "cursor-wait opacity-60" : ""
           }`}
         >
-          <div className="text-center space-y-2">
-            <h1 className="text-5xl font-bold tracking-tight">
-              Mood Music Recommender
-            </h1>
-            <p className="text-lg opacity-80">
-              Tap the mic to record your voice, and discover your perfect
-              playlist
-            </p>
+          <span
+            className={`rounded-full border-2 border-current p-8 ${theme.accent} ${
+              isRecording ? `ring-4 ${theme.ring}` : ""
+            }`}
+          >
+            {isRecording ? (
+              <Square aria-hidden="true" className="h-10 w-10" />
+            ) : (
+              <Mic aria-hidden="true" className="h-10 w-10" />
+            )}
+          </span>
+          {isRecording ? "Stop recording" : "Start recording"}
+        </button>
+
+        {isRecording && <RecordingProgress {...progress} />}
+
+        <p role="status" className="max-w-md text-center text-lg">
+          {status}
+        </p>
+
+        {(isRecording || phase === "requesting") && (
+          <button type="button" onClick={cancel} className={secondaryButton}>
+            {isRecording ? "Discard recording" : "Cancel"}
+          </button>
+        )}
+        {phase === "idle" && activity === "analyzing" && (
+          <button type="button" onClick={cancelAnalysis} className={secondaryButton}>
+            Cancel
+          </button>
+        )}
+
+        {failure && (
+          <div
+            role="alert"
+            className="flex max-w-xl flex-wrap items-center justify-center gap-4 rounded-xl border-2 border-red-800 bg-white p-4 text-red-900"
+          >
+            <p>{failure.message}</p>
+            {failure.retry && (
+              <button type="button" onClick={failure.retry} className={secondaryButton}>
+                Try again
+              </button>
+            )}
           </div>
+        )}
 
-          <div className="relative mt-8">
-            <div
-              className={`absolute inset-0 ${theme.accent} rounded-full blur-xl opacity-20 scale-150 transition-all duration-500`}
-            />
-            <button
-              onClick={toggleListening}
-              className={`relative p-8 rounded-full ${
-                theme.accent
-              } hover:opacity-90 transition-all duration-300 transform hover:scale-105 ${
-                isListening ? `animate-pulse ${theme.ring} ring-4` : ""
-              }`}
-              aria-label={isListening ? "Stop listening" : "Start listening"}
-            >
-              {isListening ? (
-                <MicOff className="w-10 h-10" />
-              ) : (
-                <Mic className="w-10 h-10" />
-              )}
-            </button>
-          </div>
-
-          <EmotionDisplay emotion={emotion} />
-
-          {recommendedTracks.length > 0 && (
-            <div className="w-full max-w-xl mx-auto">
-              <h2 className="text-2xl font-bold mb-6 text-center">
-                Recommended Songs
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {recommendedTracks.map((track, index) => (
-                  <a
-                    key={index}
-                    href={track.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group flex items-center justify-between gap-3 p-4 bg-white/10 backdrop-blur-md rounded-xl hover:bg-white/20 transition-all duration-300 transform hover:scale-105"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-white/10 rounded-lg group-hover:bg-white/20 transition-colors duration-300">
-                        <Music className="w-6 h-6 flex-shrink-0" />
-                      </div>
-                      <div>
-                        <h3 className="font-medium line-clamp-1">
-                          {track.title}
-                        </h3>
-                        <p className="text-sm opacity-80 line-clamp-1">
-                          {track.artist}
-                        </p>
-                      </div>
-                    </div>
-                  </a>
-                ))}
+        {result && (
+          <div className="w-full max-w-xl text-center">
+            <EmotionDisplay {...result} />
+            {spokenWords}
+            <details className="mt-3">
+              <summary className="inline-block min-h-[44px] cursor-pointer rounded-lg px-3 py-2 underline underline-offset-4">
+                Not right? Pick another mood
+              </summary>
+              <div className="mt-3">
+                <MoodPicker selected={result.mood} onPick={pickMood} />
               </div>
-            </div>
-          )}
+            </details>
+          </div>
+        )}
 
-          {!emotion && (
-            <div className="text-center mt-8 space-y-2 opacity-60">
-              <Music className="w-8 h-8 mx-auto" />
-              <p>Record how you feel to get song suggestions</p>
-            </div>
-          )}
-        </div>
+        {result && songs && songs.length > 0 && (
+          <section aria-labelledby="songs-heading" className="w-full max-w-xl">
+            <h2 id="songs-heading" className="mb-1 text-center text-xl font-bold">
+              Songs for you
+            </h2>
+            <p className="mb-4 text-center text-sm">
+              Liked artists move up next time. Skipped songs are left out. This is saved only in
+              this browser.
+            </p>
+            <SongList
+              mood={result.mood}
+              songs={songs}
+              feedback={feedback}
+              onLike={(song) => updateFeedback(toggleLike(feedback, song))}
+              onSkip={(song) => updateFeedback(toggleSkip(feedback, result.mood, song))}
+            />
+          </section>
+        )}
+
+        {result && songs && hasFeedback && (
+          <button type="button" onClick={clearFeedback} className={secondaryButton}>
+            Clear likes and skips
+          </button>
+        )}
+
+        {!result && !isRecording && !isBusy && (
+          <section aria-labelledby="picker-heading" className="w-full max-w-xl text-center">
+            <h2 id="picker-heading" className="mb-3 font-semibold">
+              {unsure ? "Which is closest?" : "Or pick a mood yourself"}
+            </h2>
+            <MoodPicker first={unsure ?? []} selected={null} onPick={pickMood} />
+            {unsure && spokenWords}
+          </section>
+        )}
       </div>
-    </div>
+    </main>
   );
 }
 

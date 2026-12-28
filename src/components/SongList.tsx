@@ -1,66 +1,82 @@
-import React, { useEffect, useState } from "react";
-import { Song, Emotion } from "../types";
-import { API_BASE_URL } from "../env";
-import { Music, ExternalLink } from "lucide-react";
+import { ExternalLink, Heart, Music, SkipForward } from "lucide-react";
+import { Feedback, isLiked, isSkipped, songId } from "../ranking";
+import { Emotion, Song } from "../types";
 
 interface SongListProps {
-  songs?: Song[];
-  emotion: Emotion | null;
+  mood: Emotion;
+  songs: Song[];
+  feedback: Feedback;
+  onLike: (song: Song) => void;
+  onSkip: (song: Song) => void;
 }
 
-export const SongList: React.FC<SongListProps> = ({ emotion }) => {
-  const [fetchedSongs, setFetchedSongs] = useState<Song[]>([]);
+const actionClass =
+  "inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/20";
 
-  useEffect(() => {
-    const fetchSongs = async () => {
-      if (!emotion) return;
-      try {
-        const res = await fetch(
-          `${API_BASE_URL}/spotify-songs?emotion=${emotion}`
-        );
-        const data = await res.json();
-        const tracks = (data.tracks ?? []) as Omit<Song, "emotion">[];
-        setFetchedSongs(
-          tracks.map((t) => ({
-            ...t,
-            emotion,
-          }))
-        );
-      } catch (err) {
-        console.error("Failed to fetch Spotify songs:", err);
-      }
-    };
-
-    fetchSongs();
-  }, [emotion]);
-
-  if (!emotion || fetchedSongs.length === 0) return null;
-
+export function SongList({ mood, songs, feedback, onLike, onSkip }: SongListProps) {
   return (
-    <div className="w-full max-w-xl mx-auto">
-      <h2 className="text-2xl font-bold mb-6 text-center">Recommended Songs</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {fetchedSongs.map((song, index) => (
-          <a
-            key={index}
-            href={song.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex items-center justify-between gap-3 p-4 bg-white/10 backdrop-blur-md rounded-xl hover:bg-white/20 transition-all duration-300 transform hover:scale-105"
+    <ul className="grid gap-3">
+      {songs.map((song) => {
+        const liked = isLiked(feedback, song);
+        const skipped = isSkipped(feedback, mood, song);
+        const details = (
+          <>
+            <Music aria-hidden="true" className="h-5 w-5 flex-shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className={`block break-words font-medium ${skipped ? "line-through" : ""}`}>
+                {song.title}
+              </span>
+              <span className="block break-words text-sm">{song.artist}</span>
+            </span>
+          </>
+        );
+        const detailsClass = "flex min-w-0 flex-1 items-center gap-3 rounded-lg p-3";
+        return (
+          <li
+            key={songId(song)}
+            className="flex items-center gap-1 rounded-xl border border-current bg-white/10 pr-2"
           >
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-white/10 rounded-lg group-hover:bg-white/20 transition-colors duration-300">
-                <Music className="w-6 h-6 flex-shrink-0" />
-              </div>
-              <div>
-                <h3 className="font-medium line-clamp-1">{song.title}</h3>
-                <p className="text-sm opacity-80 line-clamp-1">{song.artist}</p>
-              </div>
-            </div>
-            <ExternalLink className="w-4 h-4 opacity-60 group-hover:opacity-100 transition-opacity duration-300" />
-          </a>
-        ))}
-      </div>
-    </div>
+            {song.url ? (
+              <a
+                href={song.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`${detailsClass} hover:bg-white/20`}
+              >
+                {details}
+                <ExternalLink aria-hidden="true" className="h-4 w-4 flex-shrink-0" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            ) : (
+              <div className={detailsClass}>{details}</div>
+            )}
+            <button
+              type="button"
+              aria-pressed={liked}
+              aria-label={`Like ${song.artist}`}
+              title={`Like ${song.artist}`}
+              onClick={() => onLike(song)}
+              className={actionClass}
+            >
+              <Heart aria-hidden="true" className="h-5 w-5" fill={liked ? "currentColor" : "none"} />
+            </button>
+            <button
+              type="button"
+              aria-pressed={skipped}
+              aria-label={`Skip ${song.title}`}
+              title={`Skip ${song.title}`}
+              onClick={() => onSkip(song)}
+              className={actionClass}
+            >
+              <SkipForward
+                aria-hidden="true"
+                className="h-5 w-5"
+                fill={skipped ? "currentColor" : "none"}
+              />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
-};
+}

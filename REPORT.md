@@ -1,0 +1,80 @@
+# Mood Music report, 2026-12-27
+
+Mood Music now uses Qwen3-ASR 0.6B, a 2026 speech recognition model, to hear both the mood and the words on the laptop. The work is on the `tested-speech-model` branch.
+
+**Hugging Face token:** Amit revoked it on 2026-12-26. It is also gone from `notebooks/audioEmotion.ipynb`, which now reads an optional `HF_TOKEN` environment variable. The old text remains in public Git history.
+
+## Model: before and after
+
+Scores are on 24 speakers the models never heard. The first version's trained weights are missing, so it could not be measured.
+
+| | Built-in model | wav2vec 2.0, yesterday | Qwen3-ASR, now |
+| --- | --- | --- | --- |
+| RAVDESS: accuracy / macro-F1 | 0.52 / 0.52 | 0.77 / 0.76 | **0.79 / 0.79** |
+| CREMA-D: accuracy / macro-F1 | 0.55 / 0.54 | 0.70 / 0.70 | **0.79 / 0.79** |
+| With added noise, macro-F1 (RAVDESS / CREMA-D) | 0.45 / 0.48 | 0.69 / 0.64 | **0.77 / 0.77** |
+| Trained on one dataset, tested on the other, macro-F1 | 0.13 to 0.17 | 0.30 | **0.44 to 0.46** |
+| Names a mood / right when it does | 44% / 67% | 75% / 76% | **91% / 82%** |
+| Calibration error (RAVDESS / CREMA-D) | 0.06 / 0.04 | 0.06 / 0.04 | 0.05 / 0.03 |
+| CPU time per recording, p50 / p95 | 27 / 44 ms | 202 / 282 ms | 276 / 420 ms |
+| Writes down words | No | No | **Yes** |
+| Download / memory | None | 360 MB | 1.6 GB / about 2.5 GB |
+
+- **The clean RAVDESS gain is small.** That test has only 6 speakers, and its 95% interval is 0.72 to 0.85. The gains on CREMA-D and in noise are larger.
+- **The test speakers have now been scored twice,** once for each speech model. The model and layer were chosen on other speakers.
+- **The notebook's 92.4% is not comparable.** It tested on the same 24 actors it trained on. With identical features and classifier, that kind of split raises accuracy from 82% to 91%.
+
+Per-mood recall, confusion matrices and every other score are in `ml/RESULTS.md`.
+
+## Words
+
+- The page shows "You said: …" after the mood. If the speaker names a different mood than they sound, it offers that mood and leaves the choice to them.
+- On 100 validation clips, 98 were written down perfectly, and 93 with added noise. Word error rates were 0.6% and 2.2%. The clips repeat only 14 short sentences, so free speech will be harder.
+- Words take about 3.3 seconds per clip on battery, 17% less than before, with the same text on all 30 clips compared. Most of that is the processor writing one word piece at a time. The mood does not wait for the words.
+- 8-bit weights would save memory but garbled about a quarter of the transcripts, so the app uses the released precision.
+
+## What changed in the app
+
+- **Setup:** no FFmpeg, GPU or missing weights. `npm run api:mock-songs` runs the real model without Spotify keys.
+- **Recording:** live level and time, Cancel for slow steps, and advice for silence or noise.
+- **Results:** confidence in words, a question instead of a guess when unsure, and a way to correct the mood.
+- **Songs:** likes and skips change the next list and stay in the browser.
+- **API:** recordings are analyzed in memory and never saved. Only pages on the same computer may call it, where any website could before.
+- **Demo:** a fresh page needs 19 requests instead of 1,457, and loads in 0.3 seconds instead of 2.2.
+- **Packages:** four unused audio packages are gone.
+
+## Bugs found by checking, all fixed
+
+- Skipping every song for a mood left no way to get them back.
+- A steady hum was given two mood guesses. It now gets "No clear speech was heard".
+- Keyboard focus was lost when a recording ended by itself.
+- An unknown sample mood in the address showed a blank page.
+
+## What was checked
+
+| Check | Result |
+| --- | --- |
+| Lint, types and build | Pass |
+| Page tests | 46 of 46 |
+| API, audio and model tests | 18 of 18 |
+| Demo in Chrome, by keyboard | 24 of 24 |
+| Page, API and model together in Chrome | 6 of 6 with Qwen3-ASR, including words from a computer voice; 5 of 5 with the built-in model |
+| Clean copy of the files Git would include | Installs offline; 18 API tests and the 5 full-app checks pass with the built-in model |
+| Widths of 320, 640 and 1280 pixels | No overflow, small touch targets or unnamed buttons |
+| Speech check on 1,836 test clips | 5 wrongly refused |
+
+## Limits
+
+- **All speech is acted.** Nothing here measures everyday speech. Trained on one dataset and tested on the other, the best model's macro-F1 falls to 0.44 to 0.46, and its confidence is too high.
+- **Possible overlap.** Whether Qwen3-ASR heard these public recordings during its own training was not checked.
+- **Calm and surprise** come from 24 actors saying two sentences.
+- **Song choice is not evaluated.** Each mood is still a Spotify search such as `mood sad`.
+- **Not tested:** real Spotify results (no keys here), a person speaking into a real microphone, Safari and Firefox, a screen reader, and a clean Python install (this used packages already on the laptop).
+
+## Files to review
+
+1. `README.md`
+2. `ml/README.md` and `ml/RESULTS.md`
+3. `api/speech.py`, `api/words.py`, `api/mood_model.py`, `api/app.py`
+4. `src/App.tsx`, `src/useRecorder.ts`, `src/ranking.ts`
+5. `ml/tables.py`, `ml/train.py`, `ml/evaluate.py`

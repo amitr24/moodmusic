@@ -1,164 +1,127 @@
-import base64
-import io
+"""Mood Music API. Recordings are analyzed in memory and never written to disk."""
+import logging
 import os
-import tempfile
+import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
 
-import requests
-import soundfile as sf
-import torch
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from pydub import AudioSegment
-from transformers import Wav2Vec2FeatureExtractor, Wav2Vec2ForSequenceClassification
+from fastapi.responses import JSONResponse
 
-_ENV_DIR = Path(__file__).resolve().parent
-load_dotenv(_ENV_DIR / ".env")
+from api import audio, spotify, words
+from api.audio import AudioProblem
+from api.mood_model import MoodModel
 
-app = FastAPI()
+load_dotenv(Path(__file__).resolve().parent / ".env")
+log = logging.getLogger("uvicorn.error")
 
+# Ten seconds of 16 kHz WAV is about 0.3 MB.
+MAX_UPLOAD_BYTES = 5_000_000
+
+
+def _load_words(model: MoodModel) -> None:
+    try:
+        model.speech.load_words()
+        log.info("Speech to text is ready.")
+    except Exception:  # The app still works without words.
+        log.exception("Speech to text could not be loaded.")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.model = MoodModel()
+    app.state.writing = threading.Lock()  # One transcript at a time keeps the computer usable.
+    if app.state.model.speech and os.environ.get("SPEECH_TO_TEXT") != "off":
+        # Loading takes several seconds, so moods work first and words follow when ready.
+        threading.Thread(target=_load_words, args=(app.state.model,), daemon=True).start()
+    if not spotify.is_configured():
+        log.warning("Spotify keys are not set, so song suggestions are off. See README.md.")
+    yield
+
+
+app = FastAPI(title="Mood Music API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    # Pages on this computer are allowed. Add others in ALLOWED_ORIGINS, separated by commas.
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_origins=[o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 
-MODEL_PATH = (
-    Path(__file__).resolve().parent
-    / "models"
-    / "wav2vec2-ravdess-emotion-checkpoint"
-)
+@app.exception_handler(AudioProblem)
+async def audio_problem(_request: Request, problem: AudioProblem) -> JSONResponse:
+    return JSONResponse(
+        status_code=422, content={"error": {"code": problem.code, "message": str(problem)}}
+    )
 
-model = Wav2Vec2ForSequenceClassification.from_pretrained(str(MODEL_PATH))
-feature_extractor = Wav2Vec2FeatureExtractor.from_pretrained(str(MODEL_PATH))
 
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-model.to(device)
-model.eval()
+def _can_write(app: FastAPI) -> bool:
+    return bool(app.state.model.speech and app.state.model.speech.can_write)
+
+
+async def _read_limited(request: Request) -> bytes:
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="The recording is too large.")
+    return bytes(data)
 
 
 @app.post("/predict-emotion")
-async def predict_emotion(file: UploadFile = File(...)):
-    """
-    Receives audio (.webm),
-    converts to .wav via pydub,
-    runs Wav2Vec2 -> returns {"emotion": ...}
-    """
-    try:
-        audio_bytes = await file.read()
-
-        with tempfile.NamedTemporaryFile(suffix=".webm", delete=False) as temp_input:
-            temp_input.write(audio_bytes)
-            temp_input.flush()
-            audio = AudioSegment.from_file(temp_input.name, format="webm")
-            audio = audio.set_frame_rate(16000)
-
-        wav_io = io.BytesIO()
-        audio.export(wav_io, format="wav")
-        wav_io.seek(0)
-
-        waveform, sample_rate = sf.read(wav_io)
-
-        inputs = feature_extractor(
-            waveform,
-            sampling_rate=sample_rate,
-            return_tensors="pt",
-            truncation=True,
-            max_length=int(feature_extractor.sampling_rate * 10),
-            padding=True,
-        )
-        input_values = inputs["input_values"].to(device)
-
-        with torch.no_grad():
-            logits = model(input_values).logits
-            prediction = torch.argmax(logits, dim=-1).item()
-
-        emotion = model.config.id2label[prediction]
-        return {"emotion": emotion}
-
-    except Exception as e:
-        return {"error": str(e)}
-
-
-def get_spotify_token() -> str:
-    """
-    Obtain a Spotify access token using client credentials flow.
-    Set SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in api/.env.
-    """
-    client_id = os.environ.get("SPOTIFY_CLIENT_ID")
-    client_secret = os.environ.get("SPOTIFY_CLIENT_SECRET")
-    if not client_id or not client_secret:
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "Spotify is not configured. Set SPOTIFY_CLIENT_ID and "
-                "SPOTIFY_CLIENT_SECRET in api/.env (see api/.env.example)."
-            ),
-        )
-
-    creds_b64 = base64.b64encode(
-        f"{client_id}:{client_secret}".encode()
-    ).decode()
-
-    headers = {
-        "Authorization": f"Basic {creds_b64}",
-        "Content-Type": "application/x-www-form-urlencoded",
+async def predict_emotion(request: Request) -> dict:
+    """Takes audio bytes as the request body (WAV, FLAC, OGG or MP3)."""
+    recording = await _read_limited(request)
+    result = await run_in_threadpool(request.app.state.model.predict, recording)
+    return {
+        "emotion": result.emotion,
+        "confidence": round(result.confidence, 3),
+        "candidates": result.candidates,
+        "scores": {label: round(p, 3) for label, p in result.scores.items()},
+        # Whether /transcribe can also say which words were spoken.
+        "can_transcribe": _can_write(request.app),
     }
-    data = {"grant_type": "client_credentials"}
 
-    auth_response = requests.post(
-        "https://accounts.spotify.com/api/token",
-        headers=headers,
-        data=data,
-        timeout=30,
-    )
-    auth_response.raise_for_status()
-    return auth_response.json()["access_token"]
+
+@app.post("/transcribe")
+async def transcribe(request: Request) -> dict:
+    """Takes audio bytes and returns the words, and the mood if the speaker names their own."""
+    if not _can_write(request.app):
+        raise HTTPException(status_code=503, detail="Speech to text is not installed or ready.")
+    recording = await _read_limited(request)
+
+    def listen():
+        wave = audio.decode(recording)
+        audio.check_quality(wave)
+        with request.app.state.writing:
+            return request.app.state.model.speech.write(wave)
+
+    heard = await run_in_threadpool(listen)
+    return {"text": heard.text, "language": heard.language, "emotion": words.named_mood(heard.text)}
 
 
 @app.get("/spotify-songs")
-def get_songs_by_emotion(
-    emotion: str = Query(..., description="Emotion like happy, sad, etc."),
-):
-    """
-    GET /spotify-songs?emotion=happy
-    Returns a list of track objects:
-      { "title": "", "artist": "", "url": "" }
-    """
-    token = get_spotify_token()
-    headers = {"Authorization": f"Bearer {token}"}
-
-    search_query = f"mood {emotion}"
-    res = requests.get(
-        "https://api.spotify.com/v1/search",
-        params={"q": search_query, "type": "track", "limit": 10},
-        headers=headers,
-        timeout=30,
-    )
-
-    if res.status_code != 200:
-        return {"error": "Spotify search failed", "status_code": res.status_code}
-
-    items = res.json().get("tracks", {}).get("items", [])
-    tracks = []
-    for item in items:
-        track_info = {
-            "title": item["name"],
-            "artist": item["artists"][0]["name"],
-            "url": item["external_urls"]["spotify"],
-        }
-        tracks.append(track_info)
-
-    return {"tracks": tracks}
+def songs_by_emotion(emotion: str = Query(description="One of the mood labels")) -> dict:
+    if emotion not in spotify.QUERIES:
+        raise HTTPException(status_code=422, detail=f"Use one of: {', '.join(spotify.QUERIES)}")
+    try:
+        return {"tracks": spotify.search(emotion)}
+    except spotify.SpotifyProblem as problem:
+        raise HTTPException(status_code=problem.status, detail=str(problem)) from problem
 
 
-@app.get("/test-cors")
-def test_cors():
-    """
-    Quick route to ensure CORS is working.
-    """
-    return {"msg": "CORS is active if you can read this from the frontend."}
+@app.get("/health")
+def health(request: Request) -> dict:
+    """Shows what is ready, for checking a new setup."""
+    return {
+        "status": "ok",
+        "model": request.app.state.model.kind,
+        "labels": request.app.state.model.classifier.labels,
+        "speech_to_text": _can_write(request.app),
+        "spotify_configured": spotify.is_configured(),
+    }
