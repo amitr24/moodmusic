@@ -5,7 +5,7 @@ Scores are in [RESULTS.md](RESULTS.md), which the evaluation script writes.
 ## In short
 
 - Everything is tested on **speakers the model never heard**.
-- With the optional speech model, macro-F1 is **0.79** on both RAVDESS and CREMA-D. The built-in model scores 0.52 and 0.54.
+- With the optional speech model, accuracy is **79%** on both RAVDESS and CREMA-D (macro-F1 0.78 and 0.79). The built-in model scores 0.52 and 0.54.
 - The app gives a mood only when its calibrated confidence is at least 50%. Otherwise it asks.
 - Both datasets are **actors speaking scripted sentences**. Everyday speech is different, and this evaluation has no everyday speech, so expect worse results in real use.
 
@@ -38,6 +38,23 @@ It is a speech recognition model from 2026 that runs on a laptop without a GPU. 
 | Noisy | CREMA-D | 0.61 | **0.74** |
 
 With a simple classifier, layer 12 did better than layers 3, 6, 9 and 18, and about the same as layer 15, which takes longer to compute.
+
+The table was made before voice profiles were added. The script and scores for comparing layers were not kept, so that choice cannot be reproduced from this repository.
+
+### Voice profiles
+
+People differ in how they normally sound, and so do microphones. A profile is the average of the 1,792 model outputs over someone's earlier recordings. Before a mood is judged, the difference between that average and the typical training voice is subtracted:
+
+`input - (profile - typical) × n / (n + 3)`, where `n` is the number of earlier recordings, up to 20.
+
+With no history nothing changes. In training, each clip gets 0 to 20 random earlier clips from the same speaker: an even mix of moods, 70% neutral, or 70% one other mood. That teaches the model not to erase a mood someone often has.
+
+On validation speakers with three random seeds, subtracting the profile from the older model without retraining cost RAVDESS about 4 points, so the model was retrained. The value 3 was not tuned. Results on test speakers are in [RESULTS.md](RESULTS.md):
+
+- Average accuracy rose in all 24 combinations of dataset, history length and history type, by 0.5 to 5 points.
+- Some speakers got worse: up to 8 of 18 in CREMA-D for short histories.
+- The largest gains were on a dataset the model had not learned from: 52% to 78%, and 38% to 46%, after 10 mostly neutral recordings. This is the closest test here to a new person with a new microphone.
+- The histories are other acted clips from the same dataset and session. Real recordings over days, in changing rooms, have not been tested.
 
 ### Words
 
@@ -85,7 +102,7 @@ No speaker is in more than one group. The audio is downloaded to `~/.cache/moodm
 2. **Check:** silence, steady noise, and recordings with under 0.2 seconds of voice are refused with advice. Of the 1,836 test clips, 5 were wrongly refused.
 3. **Train:** training speakers only. Every clip is used twice: as recorded, and with 5 to 30 dB of background noise and often a filter that dulls it. Datasets and labels are weighted by the inverse square root of their size.
 4. **Choose:** validation speakers pick the Qwen3-ASR layer (12), the stopping point and one calibration number per model.
-5. **Test:** test speakers are used only by `ml/evaluate.py`, after all choices are made. They have been scored twice: once for the earlier wav2vec 2.0 version and once for this one.
+5. **Test:** test speakers are used only by `ml/evaluate.py`, after all choices are made. They have been scored three times: for the earlier wav2vec 2.0 version, for the first Qwen3-ASR version, and for this one with voice profiles.
 
 The 50% threshold was fixed in advance rather than tuned. It means "more likely right than wrong".
 
@@ -107,9 +124,10 @@ The noise is artificial and made the same way for training and testing, so real 
 ## Limits
 
 - **Acted speech.** A mood here means "sounds like an actor playing this mood". Listeners given only the audio match the intended CREMA-D label 43% of the time. The model scores higher because it learned these actors' style of performing, not because it understands people better.
-- **New kinds of recordings.** Trained on one dataset and tested on the other, macro-F1 falls to 0.44 to 0.46 for the optional model and 0.13 to 0.17 for the built-in one. Confidence is then too high as well, so the 50% rule protects less.
+- **New kinds of recordings.** Trained on one dataset and tested on the other, macro-F1 falls to 0.46 to 0.49 for the optional model and 0.13 to 0.17 for the built-in one. When it names a mood, it is then right only 40% to 52% of the time, not 81%, so the 50% rule protects less.
 - **Weak spots.** The optional model finds only half of the happy RAVDESS clips, often hearing surprise or calm, and hears some sad ones as calm. In CREMA-D it often hears fear and disgust as sad.
-- **Calm and surprise** come only from RAVDESS, with 24 actors and two sentences.
+- **Calm and surprise** come only from RAVDESS, with 24 actors and two sentences, so the model may partly be recognizing that dataset's recordings. When it learns only from RAVDESS, it often gives these answers to CREMA-D clips. Without them, its accuracy there is 59% rather than 38%.
+- **Repeated sentences.** The speakers are new in testing, but their sentences are not. Holding out four CREMA-D sentences lowered validation accuracy on them from 81% to 74%, partly because there was less to learn from.
 - **Possible overlap.** Whether Qwen3-ASR heard these public recordings while learning to recognize speech was not checked. In this project, only the classifier was trained on mood labels.
 - **English only**, mostly North American accents.
 - **Not a measure of how anyone feels.** Do not use it for hiring, health, safety or similar decisions.

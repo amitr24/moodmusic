@@ -105,9 +105,32 @@ describe("recording lifecycle", () => {
     await record();
     expect(track.stop).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("heading", { name: "You sound sad" })).toBeTruthy();
-    expect(screen.getByText("The model is about 80% sure.")).toBeTruthy();
+    expect(screen.getByText(/The model is about 80% sure\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Sample/ }).getAttribute("href")).toBe(tracks[0].url);
-    expect(screen.getByRole("status").textContent).toBe("1 song suggestion ready.");
+    expect(screen.getByRole("status").textContent).toBe(
+      "You sound sad. 1 song suggestion ready."
+    );
+  });
+
+  it("never claims to be certain", async () => {
+    fetchMock.mockReturnValueOnce(heard("sad", 0.997)).mockReturnValueOnce(json({ tracks }));
+    render(<App />);
+    await record();
+    expect(screen.getByText(/The model is over 95% sure\./)).toBeTruthy();
+  });
+
+  it("does not upload a recording cancelled while it is being converted", async () => {
+    let decoded: (value: unknown) => void = () => {};
+    const audio = { numberOfChannels: 1, getChannelData: () => new Float32Array(1600) };
+    vi.stubGlobal("OfflineAudioContext", class {
+      decodeAudioData = () => new Promise((resolve) => (decoded = resolve));
+    });
+    render(<App />);
+    await record();
+    await press("Cancel");
+    decoded(audio);
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("returns to idle when access is denied", async () => {
@@ -245,7 +268,6 @@ describe("error states", () => {
   it.each([
     ["a server failure", () => json({ detail: "internal detail" }, 500), /could not be analyzed/],
     ["an incomplete setup", () => json({ detail: "internal detail" }, 503), /not fully set up/],
-    ["a silent recording", () => json({ error: { code: "silent", message: "No sound." } }, 422), /No sound/],
     ["an unreachable server", () => Promise.reject(new TypeError("failed")), /could not be reached/],
     ["an unknown label", () => heard("bored"), /No mood was recognized/],
     ["a built-in property name", () => heard("constructor"), /No mood was recognized/],
@@ -263,6 +285,26 @@ describe("error states", () => {
     expect(screen.getByRole("heading", { name: "You sound neutral" })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toMatch(/No songs were found/);
     expect(getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not offer to resend a recording that was refused", async () => {
+    fetchMock.mockReturnValueOnce(json({ error: { code: "silent", message: "No sound." } }, 422));
+    render(<App />);
+    await record();
+    expect(alertText()).toBe("No sound.");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("brings back a songs retry when a new recording is discarded", async () => {
+    fetchMock.mockReturnValueOnce(heard("happy")).mockReturnValueOnce(json({}, 503));
+    render(<App />);
+    await record();
+    await press("Start recording");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await press("Discard recording");
+    fetchMock.mockReturnValueOnce(json({ tracks }));
+    await press("Try again");
+    expect(screen.getByRole("link", { name: /Sample/ })).toBeTruthy();
   });
 
   it("keeps the mood when only the songs fail", async () => {
@@ -349,6 +391,61 @@ describe("mood choice", () => {
     expect(screen.queryByRole("button", { name: "Clear likes and skips" })).toBeNull();
   });
 
+  describe("voice learning", () => {
+    const answer = (extra: object) =>
+      fetchMock.mockImplementation((url: string) =>
+        url.endsWith("/predict-emotion")
+          ? json({ emotion: "sad", confidence: 0.8, candidates: ["sad", "calm"], ...extra })
+          : json({ tracks }));
+    const sentProfiles = () =>
+      fetchMock.mock.calls
+        .filter(([url]) => url.endsWith("/predict-emotion"))
+        .map(([, init]) => init.headers["Voice-Profile"]);
+
+    it("is off until chosen, then remembers, sends and forgets the voice", async () => {
+      answer({ can_learn: true });
+      render(<App />);
+      expect(screen.queryByRole("button", { name: "Learn my voice" })).toBeNull();
+      await record();
+      await press("Learn my voice");
+      answer({ can_learn: true, voice_profile: "v1", voice_recordings: 1 });
+      await record();
+      expect(screen.getByText(/Learned from 1 recording\./)).toBeTruthy();
+      cleanup();
+      render(<App />);
+      await record();
+      expect(sentProfiles()).toEqual([undefined, "new", "v1"]);
+      await press("Stop and forget my voice");
+      expect(localStorage.length).toBe(0);
+      await record();
+      expect(sentProfiles()[3]).toBeUndefined();
+      expect(localStorage.length).toBe(0);
+    });
+
+    it("does not bring a voice back if it was forgotten during a request", async () => {
+      localStorage.setItem("moodmusic.voice", JSON.stringify({ data: "v1", recordings: 1 }));
+      let reply: (value: unknown) => void = () => {};
+      fetchMock.mockReturnValueOnce(new Promise((resolve) => (reply = resolve)));
+      fetchMock.mockImplementation(() => json({ tracks }));
+      render(<App />);
+      await press("Start recording");
+      await press("Stop recording");
+      await press("Stop and forget my voice");
+      reply(await json({ emotion: "sad", confidence: 0.8, candidates: ["sad"],
+        can_learn: true, voice_profile: "v2", voice_recordings: 2 }));
+      await flush();
+      expect(screen.getByRole("heading", { name: "You sound sad" })).toBeTruthy();
+      expect(localStorage.length).toBe(0);
+    });
+
+    it("is not offered by the built-in model", async () => {
+      answer({ can_learn: false });
+      render(<App />);
+      await record();
+      expect(screen.queryByRole("button", { name: "Learn my voice" })).toBeNull();
+    });
+  });
+
   describe("words", () => {
     const answer = (mood: string | null, text: string, named: string | null) =>
       fetchMock.mockImplementation((url: string) => {
@@ -367,6 +464,34 @@ describe("mood choice", () => {
       expect(screen.getByRole("heading", { name: "You sound sad" })).toBeTruthy();
       await press("Your words say happy. Use that instead");
       expect(screen.getByRole("heading", { name: "Your pick: happy" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Your words say/ })).toBeNull();
+    });
+
+    it("shows words as they arrive, and offers a mood only at the end", async () => {
+      let send: ReadableStreamDefaultController<Uint8Array>;
+      const body = new ReadableStream<Uint8Array>({ start: (controller) => void (send = controller) });
+      const write = async (text: string) => {
+        send.enqueue(new TextEncoder().encode(text));
+        await flush();
+      };
+      answer("sad", "", null);
+      const others = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation((url: string) =>
+        url.endsWith("/transcribe")
+          ? Promise.resolve(new Response(body, { headers: { "Content-Type": "application/x-ndjson" } }))
+          : others(url));
+      render(<App />);
+      await record();
+      expect(screen.getByText("Writing down your words…")).toBeTruthy();
+      await write('{"text": "I\'m so"}\n{"text": "I\'m so ha');
+      expect(screen.getByText("You said: “I'm so…”")).toBeTruthy();
+      await write('ppy"}\n');
+      expect(screen.getByText("You said: “I'm so happy…”")).toBeTruthy();
+      expect(screen.queryByText(/Your words/)).toBeNull();
+      await write('{"done": true, "text": "I\'m so happy.", "emotion": "happy"}\n');
+      expect(screen.getByText("You said: “I'm so happy.”")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Your words say happy/ })).toBeTruthy();
+      await press("Angry");
       expect(screen.queryByRole("button", { name: /Your words say/ })).toBeNull();
     });
 

@@ -9,6 +9,7 @@ from scipy.signal import resample_poly
 
 SAMPLE_RATE = 16_000
 MAX_SECONDS = 10
+MIN_RATE, MAX_RATE = 8_000, 192_000  # Odd rates can make resampling take minutes.
 MIN_SPEECH_SECONDS = 0.2
 FRAME, HOP, FFT = 400, 160, 512
 MELS, CEPSTRA = 40, 20
@@ -36,6 +37,8 @@ def decode(data: bytes) -> np.ndarray:
     try:
         with sf.SoundFile(io.BytesIO(data)) as source:
             rate = source.samplerate
+            if not MIN_RATE <= rate <= MAX_RATE:
+                raise ValueError(f"Unsupported sample rate: {rate}")
             samples = source.read(rate * MAX_SECONDS, dtype="float32", always_2d=True)
     except (sf.LibsndfileError, ValueError, RuntimeError) as error:
         raise AudioProblem("undecodable", "That recording could not be read.") from error

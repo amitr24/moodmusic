@@ -16,6 +16,7 @@ from sklearn.model_selection import GroupKFold, StratifiedKFold
 
 from api.audio import AudioProblem
 from api.mood_model import MODEL_PATHS, Classifier, MoodModel
+from ml import history
 from ml.data import CREMA_CODES, LABELS, load_clips
 from ml.download_data import DATA_DIR
 from ml.metrics import calibration_error, coverage_curve, macro_f1, report
@@ -83,7 +84,11 @@ def split_effect(table) -> dict:
 
 
 def unseen_dataset(table, kind: str) -> dict:
-    """Trains on one dataset and tests on the other, using only labels that both have."""
+    """Trains on one dataset and tests on the other, using only labels that both have.
+
+    `shared_moods_accuracy` also stops the model from answering calm or surprise, which only
+    RAVDESS has. `after_10` is the speech model with a profile of 10 mostly neutral recordings.
+    """
     shared = [LABELS.index(label) for label in CREMA_CODES.values()]
     result = {}
     for trained, tested in (CORPORA, CORPORA[::-1]):
@@ -92,12 +97,48 @@ def unseen_dataset(table, kind: str) -> dict:
                 & (table["condition"] == "studio")
                 & np.isin(table["y"], shared))
         probabilities, truth = model.probabilities(table["x"][rows]), table["y"][rows]
+        after = {}
+        if kind == "speech":
+            changed = history.offsets(
+                table, np.flatnonzero(rows), model.arrays["typical"], 10, "neutral")
+            learned = model.probabilities(table["x"][rows] - changed)
+            after = {"after_10": {
+                "accuracy": round(float((learned.argmax(1) == truth).mean()), 3),
+                "calibration_error": round(calibration_error(truth, learned), 3),
+                **coverage_curve(truth, learned, [model.threshold])[0],
+            }}
+        only_shared = np.where(np.isin(np.arange(len(LABELS)), shared), probabilities, 0)
         result[f"{trained} to {tested}"] = {
             "accuracy": round(float((probabilities.argmax(1) == truth).mean()), 3),
             "macro_f1": round(macro_f1(truth, probabilities.argmax(1)), 3),
             "calibration_error": round(calibration_error(truth, probabilities), 3),
+            "shared_moods_accuracy": round(float((only_shared.argmax(1) == truth).mean()), 3),
             **coverage_curve(truth, probabilities, [model.threshold])[0],
+            **after,
         }
+    return result
+
+
+def voice_profile(table) -> dict:
+    """Test speakers again, as if each had made earlier recordings. Every clip is scored."""
+    model = saved_classifier("speech")
+    result = {}
+    for corpus in CORPORA:
+        rows = np.flatnonzero((table["split"] == "test") & (table["corpus"] == corpus)
+                              & (table["condition"] == "studio"))
+        truth, speakers = table["y"][rows], table["speaker"][rows]
+        plain = model.probabilities(table["x"][rows]).argmax(1) == truth
+        for kind in history.KINDS:
+            for count in (3, 5, 10, 20):
+                changed = history.offsets(table, rows, model.arrays["typical"], count, kind)
+                right = model.probabilities(table["x"][rows] - changed).argmax(1) == truth
+                gains = [right[speakers == s].mean() - plain[speakers == s].mean()
+                         for s in np.unique(speakers)]
+                result.setdefault(corpus, []).append({
+                    "history": kind, "recordings": count, "before": round(float(plain.mean()), 3),
+                    "after": round(float(right.mean()), 3), "speakers": len(gains),
+                    "speakers_worse": int(np.sum(np.array(gains) < 0)),
+                })
     return result
 
 
@@ -165,12 +206,32 @@ def markdown(results: dict) -> str:
                  for row in (small, large) for key in ("answered", "accuracy_when_answered")]
         lines.append(f"| {small['threshold']:.0%} | " + " | ".join(cells) + " |")
     lines += ["", "## Trained on one dataset, tested on the other", "",
-              "| | Accuracy | Macro-F1 | Calibration error | Answered at 50% |",
-              "| --- | --- | --- | --- | --- |"]
+              "| | Accuracy | Without calm and surprise | Macro-F1 | Calibration error | "
+              "Answered at 50% | Right when answered |",
+              "| --- | --- | --- | --- | --- | --- | --- |"]
     for kind, pairs in results["unseen_dataset"].items():
         for pair, row in pairs.items():
-            lines.append(f"| {TITLES[kind]}, {pair} | {row['accuracy']:.3f} | {row['macro_f1']:.3f} | "
-                         f"{row['calibration_error']:.3f} | {row['answered']:.0%} |")
+            lines.append(f"| {TITLES[kind]}, {pair} | {row['accuracy']:.3f} | "
+                         f"{row['shared_moods_accuracy']:.3f} | {row['macro_f1']:.3f} | "
+                         f"{row['calibration_error']:.3f} | {row['answered']:.0%} | "
+                         f"{row['accuracy_when_answered']:.0%} |")
+            if "after_10" in row:
+                after = row["after_10"]
+                lines.append(f"| The same, after learning the voice from 10 mostly neutral "
+                             f"recordings | {after['accuracy']:.3f} | – | – | "
+                             f"{after['calibration_error']:.3f} | {after['answered']:.0%} | "
+                             f"{after['accuracy_when_answered']:.0%} |")
+    lines += ["", "## After learning a voice", "",
+              "Speech model accuracy on the test speakers, as if each had recorded before. Past "
+              "recordings are an even mix of moods, 70% neutral, or 70% one other mood.", "",
+              "| Dataset | Past recordings | Accuracy before | After | Speakers who got worse |",
+              "| --- | --- | --- | --- | --- |"]
+    words = {"even": "even mix", "neutral": "mostly neutral", "one": "mostly one mood"}
+    for corpus, rows in results["voice_profile"].items():
+        for row in rows:
+            lines.append(f"| {NAMES[corpus]} | {row['recordings']}, {words[row['history']]} | "
+                         f"{row['before']:.3f} | {row['after']:.3f} | {row['speakers_worse']} of "
+                         f"{row['speakers']} |")
     effect = results["split_effect"]
     lines += ["", "## Why the split matters", "",
               "The same speech model features and simple classifier on RAVDESS:", "",
@@ -220,6 +281,7 @@ def main() -> None:
                            for kind, p in outputs.items()}
     results["split_effect"] = split_effect(tables["speech"])
     results["unseen_dataset"] = {kind: unseen_dataset(t, kind) for kind, t in tables.items()}
+    results["voice_profile"] = voice_profile(tables["speech"])
     results["speed"] = {kind: speed(MoodModel(kind, threads=threads), clips) for kind in MODEL_PATHS}
     (HERE / "results.json").write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
     (HERE / "RESULTS.md").write_text(markdown(results), encoding="utf-8")

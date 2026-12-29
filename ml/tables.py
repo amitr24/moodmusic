@@ -21,6 +21,12 @@ PART = 400
 CORES = os.cpu_count() or 2
 _speech = None
 
+# Everything that shapes the features. Other edits to the audio code keep the saved tables.
+_AUDIO = [audio.decode, audio.to_frames, audio.active_frames,
+          f"{audio.SAMPLE_RATE} {audio.MAX_SECONDS} {audio.FRAME} {audio.HOP}"]
+_SMALL = [audio.features, audio._pitch, audio._log_mel, audio._mel_filters, audio._dct,
+          f"{audio.FFT} {audio.MELS} {audio.CEPSTRA}"]
+
 
 def _start_worker() -> None:
     global _speech
@@ -51,15 +57,15 @@ def _version(sources: list, names: list[str]) -> str:
 def _table(kind: str, condition: str) -> np.ndarray:
     paths = [clip.path for clip in load_clips()]
     compute, start, workers, sources = {
-        "small": (_features, None, max(1, min(4, CORES // 2)), [audio]),
+        "small": (_features, None, max(1, min(4, CORES // 2)), _AUDIO + _SMALL),
         # Two workers, because each holds the speech model in memory.
-        "speech": (_tone, _start_worker, 2, [
-            audio, speech.SpeechModel._inputs, speech.SpeechModel.tone,
+        "speech": (_tone, _start_worker, 2, _AUDIO + [
+            audio.trim, speech.SpeechModel._inputs, speech.SpeechModel.tone,
             f"{speech.REVISION} {speech.MOOD_LAYERS}",
         ]),
     }[kind]
     if condition == "everyday":
-        sources.append(augment)
+        sources = [*sources, augment]
     folder = DATA_DIR / f"{kind}-{condition}-{_version(sources, [path.name for path in paths])}"
     folder.mkdir(exist_ok=True)
     began, parts, pool = time.time(), [], None

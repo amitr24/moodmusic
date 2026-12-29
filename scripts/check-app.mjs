@@ -90,6 +90,28 @@ try {
           console.log(`      ${await page.run("document.querySelector('main').innerText.match(/You said.*|Your words say.*/g)?.join(' / ')")}`);
         },
       }),
+      ...(health.model === "speech" && {
+        "voice learning: the real model's average is kept, sent back and deleted": async (openPage) => {
+          const page = await openPage("", { ownProfile: true });
+          const saved = () => page.run("JSON.parse(localStorage.getItem('moodmusic.voice'))?.recordings");
+          for (const count of [0, 1, 2]) {
+            await page.record();
+            await sleep(3000);
+            await page.key("Enter");
+            await answered(page);
+            if (count === 0) {
+              await page.tabTo("Learn my voice");
+              await page.key("Enter");
+            } else {
+              await page.until(`document.body.innerText.includes('Learned from ${count} recording')`, "progress");
+            }
+            equal(await saved(), count, "recordings learned from");
+          }
+          await page.tabTo("Stop and forget my voice");
+          await page.key("Enter");
+          equal(await page.run("localStorage.getItem('moodmusic.voice')"), null, "voice left behind");
+        },
+      }),
       "focus: an old song link is focused when a recording ends": async (openPage) => {
         const page = await openPage();
         await page.tabTo("Sad");

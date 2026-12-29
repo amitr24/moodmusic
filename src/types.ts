@@ -1,3 +1,5 @@
+import { VoiceProfile } from "./voiceProfile";
+
 export type Emotion =
   | 'happy'
   | 'sad'
@@ -37,10 +39,16 @@ export interface Prediction {
   candidates: Emotion[];
   /** Whether the server can also say which words were spoken. */
   canTranscribe?: boolean;
+  /** Whether the server can use a voice profile. */
+  canLearn?: boolean;
+  /** The updated profile, when one was sent. */
+  profile?: VoiceProfile | null;
 }
 
 /** The words that were heard, and the mood if the speaker named their own. */
 export interface Words {
   text: string;
   mood: Emotion | null;
+  /** False while more words may still arrive. The mood is known only at the end. */
+  done: boolean;
 }

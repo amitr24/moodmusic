@@ -140,6 +140,30 @@ const failed = await withBrowser(async ({ openPage: open, origin, requested }) =
       await page.until("document.body.innerText.includes('Orange Bicycle')", "happy songs");
       await micFocused(page);
     },
+    "words: nothing below moves while they are written": async (openPage) => {
+      for (const width of [320, 1280]) {
+        const page = await openPage("?emotion=sad&words=happy", { width });
+        await finish(page);
+        const top = () =>
+          page.run("document.querySelector('main li').getBoundingClientRect().top + scrollY");
+        const before = await top();
+        await page.until("/Your words say happy/.test(document.body.innerText)", "the offer");
+        equal(await top(), before, `song position at ${width} pixels`);
+      }
+    },
+    "voice: learning is chosen, counted and deleted": async (openPage) => {
+      const page = await openPage("", { ownProfile: true });
+      const stored = () => page.run("localStorage.getItem('moodmusic.voice')");
+      await finish(page);
+      equal(await stored(), null, "voice saved before it was chosen");
+      await page.tabTo("Learn my voice");
+      await page.key("Enter");
+      await finish(page);
+      equal(await has(page, "Learned from 1 recording."), true, "progress shown");
+      await page.tabTo("Stop and forget my voice");
+      await page.key("Enter");
+      equal(await stored(), null, "voice left after forgetting");
+    },
     "correction: replaces the mood and its songs": async (openPage) => {
       const page = await openPage("?emotion=sad");
       await finish(page);

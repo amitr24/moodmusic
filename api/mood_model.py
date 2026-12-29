@@ -1,4 +1,5 @@
 """Mood prediction with calibrated confidence. See ml/README.md for how it was evaluated."""
+import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -6,7 +7,9 @@ from pathlib import Path
 import numpy as np
 
 from api import audio, speech
+from api.voice_profile import VoiceProfile
 
+log = logging.getLogger("uvicorn.error")
 _MODELS = Path(__file__).resolve().parent / "models"
 MODEL_PATHS = {"small": _MODELS / "mood-small.npz", "speech": _MODELS / "mood-speech.npz"}
 
@@ -16,6 +19,7 @@ class Prediction:
     emotion: str | None  # None when the model is not sure enough to choose.
     confidence: float
     scores: dict[str, float]
+    profile: VoiceProfile | None = None  # Updated with this recording, when one was given.
 
     @property
     def candidates(self) -> list[str]:
@@ -45,7 +49,7 @@ class Classifier:
 
 
 class MoodModel:
-    """Uses the speech model when it is installed, and otherwise the small one.
+    """Uses the speech model when it is installed and works, and otherwise the small one.
 
     Set MOOD_MODEL to "small" or "speech" to choose.
     """
@@ -58,19 +62,39 @@ class MoodModel:
             raise ValueError(f"MOOD_MODEL must be one of: {', '.join(MODEL_PATHS)}")
         if self.kind == "speech" and not path:
             raise RuntimeError("The speech model is not installed. Run: python -m api.speech")
+        self.speech = None
+        if self.kind == "speech":
+            try:
+                self.speech = speech.SpeechModel(path, threads)
+            except Exception:  # Such as a download that was cut off, or a missing package.
+                if kind:
+                    raise
+                log.exception("The speech model could not be loaded, so the built-in one is used.")
+                self.kind = "small"
         with np.load(MODEL_PATHS[self.kind], allow_pickle=False) as saved:
             self.classifier = Classifier({name: saved[name] for name in saved.files})
-        self.speech = speech.SpeechModel(path, threads) if self.kind == "speech" else None
 
-    def predict(self, recording: bytes) -> Prediction:
-        """Raises audio.AudioProblem for silence, noise or unreadable files."""
+    @property
+    def can_learn(self) -> bool:
+        return self.speech is not None
+
+    def predict(self, recording: bytes, profile: VoiceProfile | None = None) -> Prediction:
+        """Raises audio.AudioProblem for silence, noise or unreadable files.
+
+        With a `profile`, judges the mood against how this person usually sounds.
+        """
         wave = audio.decode(recording)
         audio.check_quality(wave)
         inputs = self.speech.tone(wave) if self.speech else audio.features(wave)
+        learned = None
+        if profile and self.can_learn:
+            learned = profile.add(inputs)
+            inputs = inputs - profile.offset(self.classifier.arrays["typical"])
         row = self.classifier.probabilities(inputs[None])[0]
         best = int(row.argmax())
         return Prediction(
             emotion=self.classifier.labels[best] if row[best] >= self.classifier.threshold else None,
             confidence=float(row[best]),
             scores={label: float(p) for label, p in zip(self.classifier.labels, row)},
+            profile=learned,
         )

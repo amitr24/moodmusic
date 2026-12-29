@@ -5,6 +5,8 @@ import { EmotionDisplay } from "./components/EmotionDisplay";
 import { MoodPicker } from "./components/MoodPicker";
 import { RecordingProgress } from "./components/RecordingProgress";
 import { SongList } from "./components/SongList";
+import { SpokenWords } from "./components/SpokenWords";
+import { VoiceLearning } from "./components/VoiceLearning";
 import { DEMO_MODE } from "./env";
 import { MOODS } from "./moods";
 import {
@@ -13,6 +15,7 @@ import {
 import { emotionThemes, startTheme } from "./themes";
 import { Emotion, MoodResult, Song, Words } from "./types";
 import { MAX_RECORDING_MS, RecorderPhase, useRecorder } from "./useRecorder";
+import { loadProfile, NEW_PROFILE, saveProfile, VoiceProfile } from "./voiceProfile";
 
 type Activity = "idle" | "analyzing" | "loadingSongs";
 
@@ -41,6 +44,7 @@ function App() {
   const [result, setResult] = useState<MoodResult | null>(null);
   /** The likeliest moods when the model was not sure enough to choose one. */
   const [unsure, setUnsure] = useState<Emotion[] | null>(null);
+  /** Null until words are expected. */
   const [words, setWords] = useState<Words | null>(null);
   const [songs, setSongs] = useState<Song[] | null>(null);
   /** Songs were found, but the listener has skipped them all for this mood. */
@@ -48,7 +52,13 @@ function App() {
   const [activity, setActivity] = useState<Activity>("idle");
   const [failure, setFailure] = useState<Failure | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(loadFeedback);
+  const [profile, setProfile] = useState<VoiceProfile | null>(loadProfile);
+  const [canLearn, setCanLearn] = useState(false);
+  /** Read when an answer arrives, in case learning was turned off in the meantime. */
+  const profileRef = useRef(profile);
   const requestRef = useRef<AbortController | null>(null);
+  /** A problem that a new recording replaced, for when that recording is discarded. */
+  const setAsideRef = useRef<Failure | null>(null);
   const wordsRef = useRef<AbortController | null>(null);
   const micRef = useRef<HTMLButtonElement>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
@@ -68,12 +78,21 @@ function App() {
     []
   );
 
+  const updateProfile = (next: VoiceProfile | null) => {
+    profileRef.current = next;
+    setProfile(next);
+    saveProfile(next);
+  };
+
   /** Runs beside everything else, so slow words never delay the mood or the songs. */
   const loadWords = async (recording: Blob) => {
     const controller = new AbortController();
     wordsRef.current = controller;
-    const heard = await transcribe(recording, controller.signal);
-    if (!controller.signal.aborted) setWords(heard);
+    setWords({ text: "", mood: null, done: false });
+    const heard = await transcribe(recording, controller.signal, (text) =>
+      setWords({ text, mood: null, done: false })
+    );
+    if (!controller.signal.aborted) setWords(heard ?? { text: "", mood: null, done: true });
   };
 
   const loadSongs = async (mood: Emotion, signal: AbortSignal) => {
@@ -104,10 +123,12 @@ function App() {
     setSongs(null);
     setActivity("analyzing");
     try {
-      const { mood, confidence, candidates, canTranscribe } = await predictEmotion(
-        recording, signal
-      );
+      const sent = profileRef.current;
+      const answer = await predictEmotion(recording, signal, sent);
       if (signal.aborted) return;
+      const { mood, confidence, candidates, canTranscribe } = answer;
+      setCanLearn(answer.canLearn === true);
+      if (sent && answer.profile && profileRef.current === sent) updateProfile(answer.profile);
       if (canTranscribe) void loadWords(recording);
       if (!mood) {
         setUnsure(candidates);
@@ -119,7 +140,11 @@ function App() {
     } catch (error) {
       if (signal.aborted) return;
       setActivity("idle");
-      setFailure({ message: messageFor(error), retry: () => void analyze(recording) });
+      const canRetry = !(error instanceof UserFacingError) || error.canRetry;
+      setFailure({
+        message: messageFor(error),
+        retry: canRetry ? () => void analyze(recording) : undefined,
+      });
     }
   };
 
@@ -163,8 +188,13 @@ function App() {
       stop();
       return;
     }
+    setAsideRef.current = failure;
     setFailure(null);
     void start();
+  };
+  const discard = () => {
+    cancel();
+    if (setAsideRef.current?.retry) setFailure(setAsideRef.current);
   };
   const cancelAnalysis = () => {
     requestRef.current?.abort();
@@ -189,17 +219,16 @@ function App() {
   }
   if (!status && !failure) status = "Ready when you are.";
 
+  const heardMood =
+    phase === "idle" && result?.source === "voice" ? `You sound ${MOODS[result.mood].adjective}. ` : "";
+
   const theme = result ? emotionThemes[result.mood] : startTheme;
-  const named = words?.mood && words.mood !== result?.mood ? words.mood : null;
-  const spokenWords = (
-    <div aria-live="polite" className="text-center">
-      {words && <p className="mt-3 break-words">You said: “{words.text}”</p>}
-      {named && (
-        <button type="button" onClick={() => pickMood(named)} className={`mt-3 ${secondaryButton}`}>
-          Your words say {MOODS[named].adjective}. Use that instead
-        </button>
-      )}
-    </div>
+  // Someone who has picked a mood has already decided.
+  const offer = words?.mood !== result?.mood && result?.source !== "picked" ? words?.mood : null;
+  const spokenWords = words && (
+    <SpokenWords
+      words={words} offer={offer ?? null} onAccept={pickMood} buttonClass={secondaryButton}
+    />
   );
   const hasFeedback = feedback.likedArtists.length > 0 || feedback.skipped.length > 0;
 
@@ -251,11 +280,13 @@ function App() {
         {isRecording && <RecordingProgress {...progress} />}
 
         <p role="status" className="max-w-md text-center text-lg">
+          {/* The heading below shows this, but a heading is not read out when it appears. */}
+          {heardMood && <span className="sr-only">{heardMood}</span>}
           {status}
         </p>
 
         {(isRecording || phase === "requesting") && (
-          <button type="button" onClick={cancel} className={secondaryButton}>
+          <button type="button" onClick={discard} className={secondaryButton}>
             {isRecording ? "Discard recording" : "Cancel"}
           </button>
         )}
@@ -327,6 +358,15 @@ function App() {
             <MoodPicker first={unsure ?? []} selected={null} onPick={pickMood} />
             {unsure && spokenWords}
           </section>
+        )}
+
+        {(profile || (canLearn && (result || unsure))) && !isRecording && (
+          <VoiceLearning
+            profile={profile}
+            onStart={() => updateProfile(NEW_PROFILE)}
+            onForget={() => updateProfile(null)}
+            buttonClass={secondaryButton}
+          />
         )}
       </div>
     </main>

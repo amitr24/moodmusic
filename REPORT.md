@@ -1,6 +1,42 @@
-# Mood Music report, 2026-12-27
+# Mood Music report, 2026-12-28
 
-Mood Music now uses Qwen3-ASR 0.6B, a 2026 speech recognition model, to hear both the mood and the words on the laptop. The work is on the `tested-speech-model` branch.
+Mood Music uses Qwen3-ASR 0.6B, a 2026 speech recognition model, to hear both the mood and the words on the laptop. That version is merged into `main`. The changes in the next section are newer and are on the `learn-my-voice` branch.
+
+## New since the merge: four reviews and what came of them
+
+Four review agents looked at the evaluation, the service, the page and current research. Each problem below was checked in the code before it was fixed.
+
+**New features**
+
+- **Learn my voice (optional).** The app keeps an average of how someone usually sounds and judges each recording against it. The average stays in the browser and can be deleted there.
+- **Words appear as they are written,** instead of all at once at the end.
+
+| Speech model accuracy | No history | After 10 recordings, mostly neutral |
+| --- | --- | --- |
+| Learned from CREMA-D, tested on RAVDESS | 52% | **78%** |
+| Learned from RAVDESS, tested on CREMA-D | 38% | **46%** |
+| Learned from both, new RAVDESS speakers | 79% | **83%** |
+| Learned from both, new CREMA-D speakers | 79% | **81%** |
+
+The histories were simulated from other clips by the same test speaker. Averages rose in every setting tried, but 7 of the 24 test speakers did a little worse in this one. Without a history, clean accuracy is the same as before. RAVDESS macro-F1 went from 0.785 to 0.776, and calibration error on CREMA-D from 0.03 to 0.05.
+
+**Problems fixed**
+
+- A cut-off speech model download stopped the whole API. It now falls back to the built-in model.
+- Abandoned recordings kept the processor busy and delayed the next words. They now stop.
+- Audio with an odd sample rate could keep the API busy for seconds or longer, and any website could send it. Both are refused.
+- Screen readers never announced the mood.
+- Late words pushed the songs down, so a tap could hit the wrong one.
+- "Try again" was offered for recordings that could only fail again.
+- "I don't think I'm sad" and "He asked if I'm angry" were taken as moods.
+- The page could say "about 100% sure". It now stops at "over 95%" and says the model learned from actors.
+- Cancel during conversion still uploaded the recording, discarding a new recording lost an earlier retry, and words argued with a mood the person had picked.
+- A small edit to the audio code would have made training recompute features for over an hour.
+
+**Not done**
+
+- **What listeners hear.** The model learns what the actor intended, but listeners often heard the CREMA-D clips as neutral. Learning partly from listeners' votes would suit everyday speech better, but lowers the headline score.
+- **Everyday speech.** No free, clearly licensed set of natural English speech with human mood labels was found. MSP-Podcast is the best option and needs a university signature.
 
 **Hugging Face token:** Amit revoked it on 2026-12-26. It is also gone from `notebooks/audioEmotion.ipynb`, which now reads an optional `HF_TOKEN` environment variable. The old text remains in public Git history.
 
@@ -8,7 +44,7 @@ Mood Music now uses Qwen3-ASR 0.6B, a 2026 speech recognition model, to hear bot
 
 Scores are on 24 speakers the models never heard. The first version's trained weights are missing, so it could not be measured.
 
-| | Built-in model | wav2vec 2.0, yesterday | Qwen3-ASR, now |
+| | Built-in model | wav2vec 2.0 | Qwen3-ASR, as merged |
 | --- | --- | --- | --- |
 | RAVDESS: accuracy / macro-F1 | 0.52 / 0.52 | 0.77 / 0.76 | **0.79 / 0.79** |
 | CREMA-D: accuracy / macro-F1 | 0.55 / 0.54 | 0.70 / 0.70 | **0.79 / 0.79** |
@@ -21,7 +57,7 @@ Scores are on 24 speakers the models never heard. The first version's trained we
 | Download / memory | None | 360 MB | 1.6 GB / about 2.5 GB |
 
 - **The clean RAVDESS gain is small.** That test has only 6 speakers, and its 95% interval is 0.72 to 0.85. The gains on CREMA-D and in noise are larger.
-- **The test speakers have now been scored twice,** once for each speech model. The model and layer were chosen on other speakers.
+- **The test speakers have now been scored three times,** including once for the voice-learning version. The model and layer were chosen on other speakers.
 - **The notebook's 92.4% is not comparable.** It tested on the same 24 actors it trained on. With identical features and classifier, that kind of split raises accuracy from 82% to 91%.
 
 Per-mood recall, confusion matrices and every other score are in `ml/RESULTS.md`.
@@ -55,11 +91,11 @@ Per-mood recall, confusion matrices and every other score are in `ml/RESULTS.md`
 | Check | Result |
 | --- | --- |
 | Lint, types and build | Pass |
-| Page tests | 46 of 46 |
-| API, audio and model tests | 18 of 18 |
-| Demo in Chrome, by keyboard | 24 of 24 |
-| Page, API and model together in Chrome | 6 of 6 with Qwen3-ASR, including words from a computer voice; 5 of 5 with the built-in model |
-| Clean copy of the files Git would include | Installs offline; 18 API tests and the 5 full-app checks pass with the built-in model |
+| Page tests | 53 of 53 |
+| API, audio and model tests | 30 of 30 |
+| Demo in Chrome, by keyboard | 26 of 26 |
+| Page, API and model together in Chrome | 7 of 7 with Qwen3-ASR, including live words from a computer voice and voice learning; 5 of 5 with the built-in model |
+| Clean copy of the files Git would include (merged version only) | Installs offline; the API tests and full-app checks pass with the built-in model |
 | Widths of 320, 640 and 1280 pixels | No overflow, small touch targets or unnamed buttons |
 | Speech check on 1,836 test clips | 5 wrongly refused |
 

@@ -5,6 +5,8 @@ encoder and the text half write down the words.
 
 Run once to install, about 1.6 GB from huggingface.co/Qwen: python -m api.speech
 """
+import threading
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,7 +19,8 @@ REVISION = "7f1569a48a89f3e3f4dc3a5c9d28bddd903bc76c"
 MOOD_LAYERS = 12  # Best on validation speakers. See ml/README.md.
 MAX_WORD_TOKENS = 128
 THREADS = 4  # Faster than 2, 3, 6 or 8 on the 8-core laptop this was tuned on.
-LIKELY_START = "language English<asr_text>"  # The model names the language before the words.
+START_MARK = "<asr_text>"
+LIKELY_START = f"language English{START_MARK}"  # The model names the language before the words.
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,7 @@ class SpeechModel:
         self._encoder = encoder(config.encoder_layers)
         self._mood_encoder = encoder(MOOD_LAYERS)
         self._writer = None
+        self._loading = threading.Lock()
 
     def _inputs(self, wave: np.ndarray):
         wave = trim(wave)
@@ -90,7 +94,8 @@ class SpeechModel:
 
     def tone(self, wave: np.ndarray) -> np.ndarray:
         """Mean and spread over time of the last mood layer's output, 1792 numbers."""
-        inputs = self._inputs(wave)
+        with self._loading:  # Loading words briefly changes torch's number format for everyone.
+            inputs = self._inputs(wave)
         with self.torch.inference_mode():
             hidden = self._mood_encoder(
                 input_features=inputs["input_features"],
@@ -110,14 +115,17 @@ class SpeechModel:
 
         # The released bfloat16 weights are used as they are: 8-bit ones garbled a quarter of the
         # transcripts. The encoder is faster in float32.
-        writer = Qwen3ASRForConditionalGeneration.from_pretrained(
-            self.path, local_files_only=True, dtype=self.torch.bfloat16).eval()
+        with self._loading:
+            writer = Qwen3ASRForConditionalGeneration.from_pretrained(
+                self.path, local_files_only=True, dtype=self.torch.bfloat16).eval()
         writer.model.audio_tower = self._encoder
         writer.model.multi_modal_projector.float()
         self._writer = writer
 
-    def _tokens(self, inputs) -> list[int]:
-        """The model's most likely tokens, as its own `generate` would pick them.
+    def _tokens(self, inputs, stop: threading.Event) -> Iterator[list[int]]:
+        """All tokens so far, after each new one, until the model ends or `stop` is set.
+
+        These are the model's most likely tokens, as its own `generate` would pick them.
 
         Each token normally takes a pass of its own. The likely start is added to the first pass
         instead, and the part the model agrees with is kept, which saves up to three passes.
@@ -137,17 +145,25 @@ class SpeechModel:
                 cache.crop(agreed - len(guess))  # Forgets the part of the guess that was wrong.
             tokens, following = guess[:agreed], choices[agreed]
             ends = model.generation_config.eos_token_id
-            while following not in ends and len(tokens) < MAX_WORD_TOKENS:
+            while following not in ends and len(tokens) < MAX_WORD_TOKENS and not stop.is_set():
                 tokens.append(following)
+                yield tokens
                 output = model(input_ids=torch.tensor([[following]]), past_key_values=cache,
                                use_cache=True, logits_to_keep=1)
                 following = int(output.logits[0, -1].argmax())
-        return tokens
 
-    def write(self, wave: np.ndarray) -> Heard:
-        new = self.torch.tensor([self._tokens(self._inputs(wave))])
-        result = self.processor.decode(new, return_format="parsed")[0]
-        return Heard(result["transcription"].strip(), result["language"])
+    def write(self, wave: np.ndarray, stop: threading.Event) -> Iterator[Heard]:
+        """Everything heard so far, each time that grows. The last one is the full text."""
+        last = None
+        for tokens in self._tokens(self._inputs(wave), stop):
+            if START_MARK not in self.processor.tokenizer.decode(tokens):
+                continue
+            result = self.processor.decode(self.torch.tensor([tokens]), return_format="parsed")[0]
+            heard = Heard(result["transcription"].strip(), result["language"])
+            # A letter can take two tokens. Until the second arrives it decodes as U+FFFD.
+            if heard != last and not heard.text.endswith("\ufffd"):
+                last = heard
+                yield heard
 
 
 if __name__ == "__main__":
