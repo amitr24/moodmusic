@@ -213,34 +213,34 @@
    "speech": {
     "clips": 360,
     "speakers": 6,
-    "accuracy": 0.792,
-    "macro_f1": 0.785,
+    "accuracy": 0.789,
+    "macro_f1": 0.776,
     "macro_f1_95ci": [
-     0.716,
-     0.847
+     0.726,
+     0.819
     ],
-    "calibration_error": 0.051,
-    "log_loss": 0.622,
+    "calibration_error": 0.034,
+    "log_loss": 0.644,
     "recall": {
-     "angry": 0.854,
+     "angry": 0.875,
      "calm": 0.854,
      "disgust": 1.0,
-     "fearful": 0.771,
-     "happy": 0.5,
-     "neutral": 0.792,
-     "sad": 0.667,
-     "surprise": 0.896
+     "fearful": 0.833,
+     "happy": 0.438,
+     "neutral": 0.708,
+     "sad": 0.646,
+     "surprise": 0.917
     },
     "confusion": [
      [
-      41,
+      42,
       0,
       0,
       0,
       0,
       0,
       0,
-      7
+      6
      ],
      [
       0,
@@ -263,54 +263,54 @@
       0
      ],
      [
+      1,
+      1,
+      1,
+      40,
       0,
-      2,
-      1,
-      37,
-      1,
-      1,
-      5,
+      0,
+      4,
       1
      ],
      [
-      0,
+      2,
       8,
       0,
       1,
-      24,
-      3,
+      21,
+      4,
       2,
       10
      ],
      [
       0,
-      2,
+      4,
       0,
       0,
       0,
-      19,
+      17,
       3,
       0
      ],
      [
       0,
-      11,
+      10,
+      5,
       2,
-      3,
       0,
       0,
-      32,
+      31,
       0
      ],
      [
       0,
       0,
-      2,
+      1,
       1,
       2,
       0,
       0,
-      43
+      44
      ]
     ]
    }
@@ -523,91 +523,91 @@
    "speech": {
     "clips": 1476,
     "speakers": 18,
-    "accuracy": 0.791,
-    "macro_f1": 0.792,
+    "accuracy": 0.789,
+    "macro_f1": 0.789,
     "macro_f1_95ci": [
-     0.756,
-     0.826
+     0.754,
+     0.822
     ],
-    "calibration_error": 0.026,
-    "log_loss": 0.606,
+    "calibration_error": 0.053,
+    "log_loss": 0.623,
     "recall": {
      "angry": 0.885,
-     "disgust": 0.694,
-     "fearful": 0.643,
-     "happy": 0.881,
-     "neutral": 0.898,
-     "sad": 0.762
+     "disgust": 0.687,
+     "fearful": 0.599,
+     "happy": 0.889,
+     "neutral": 0.926,
+     "sad": 0.766
     },
     "confusion": [
      [
       223,
       0,
       12,
-      3,
-      8,
+      4,
       6,
-      0,
-      0
-     ],
-     [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-     ],
-     [
-      6,
-      0,
-      175,
-      9,
-      9,
       7,
-      46,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
       0
      ],
      [
       7,
       0,
-      15,
-      162,
-      13,
+      173,
+      9,
+      9,
+      6,
+      48,
+      0
+     ],
+     [
       8,
-      47,
-      0
-     ],
-     [
-      3,
-      0,
-      2,
-      14,
-      222,
-      9,
-      2,
-      0
-     ],
-     [
-      0,
-      0,
-      6,
-      1,
-      6,
-      194,
-      9,
-      0
-     ],
-     [
-      2,
-      0,
-      28,
-      12,
       1,
       17,
-      192,
+      151,
+      15,
+      9,
+      51,
+      0
+     ],
+     [
+      2,
+      0,
+      2,
+      11,
+      224,
+      11,
+      2,
+      0
+     ],
+     [
+      0,
+      0,
+      4,
+      1,
+      4,
+      200,
+      7,
+      0
+     ],
+     [
+      2,
+      0,
+      25,
+      7,
+      3,
+      22,
+      193,
       0
      ],
      [
@@ -834,28 +834,28 @@
     "clips": 360,
     "speakers": 6,
     "accuracy": 0.778,
-    "macro_f1": 0.77,
+    "macro_f1": 0.771,
     "macro_f1_95ci": [
-     0.714,
-     0.82
+     0.725,
+     0.812
     ],
-    "calibration_error": 0.041,
-    "log_loss": 0.62,
+    "calibration_error": 0.048,
+    "log_loss": 0.652,
     "recall": {
-     "angry": 0.833,
-     "calm": 0.875,
-     "disgust": 0.979,
+     "angry": 0.812,
+     "calm": 0.896,
+     "disgust": 0.958,
      "fearful": 0.646,
-     "happy": 0.521,
-     "neutral": 0.875,
+     "happy": 0.542,
+     "neutral": 0.792,
      "sad": 0.708,
-     "surprise": 0.833
+     "surprise": 0.875
     },
     "confusion": [
      [
-      40,
+      39,
       0,
-      1,
+      2,
       0,
       0,
       0,
@@ -864,73 +864,73 @@
      ],
      [
       0,
-      42,
+      43,
       0,
       0,
       0,
-      4,
-      2,
-      0
-     ],
-     [
-      0,
-      0,
-      47,
-      0,
-      0,
-      0,
-      1,
-      0
-     ],
-     [
-      1,
-      0,
-      4,
-      31,
       3,
       2,
-      6,
+      0
+     ],
+     [
+      0,
+      0,
+      46,
+      1,
+      0,
+      0,
+      1,
+      0
+     ],
+     [
+      1,
+      1,
+      2,
+      31,
+      2,
+      2,
+      8,
       1
      ],
      [
+      1,
+      6,
       0,
-      4,
-      2,
-      2,
-      25,
-      7,
-      0,
+      1,
+      26,
+      5,
+      1,
       8
      ],
      [
       0,
-      0,
-      0,
-      0,
-      0,
-      21,
       3,
+      0,
+      0,
+      0,
+      19,
+      2,
       0
      ],
      [
       0,
       10,
-      1,
       3,
+      1,
       0,
       0,
       34,
       0
      ],
      [
-      1,
       0,
-      3,
+      0,
       2,
       2,
+      2,
       0,
       0,
-      40
+      42
      ]
     ]
    }
@@ -1041,30 +1041,30 @@
    "speech": {
     "clips": 1476,
     "speakers": 18,
-    "accuracy": 0.768,
-    "macro_f1": 0.769,
+    "accuracy": 0.77,
+    "macro_f1": 0.77,
     "macro_f1_95ci": [
-     0.733,
-     0.801
+     0.731,
+     0.802
     ],
-    "calibration_error": 0.026,
-    "log_loss": 0.657,
+    "calibration_error": 0.049,
+    "log_loss": 0.679,
     "recall": {
-     "angry": 0.845,
-     "disgust": 0.683,
-     "fearful": 0.603,
-     "happy": 0.869,
-     "neutral": 0.889,
-     "sad": 0.738
+     "angry": 0.833,
+     "disgust": 0.675,
+     "fearful": 0.579,
+     "happy": 0.873,
+     "neutral": 0.917,
+     "sad": 0.762
     },
     "confusion": [
      [
-      213,
+      210,
       0,
       16,
       7,
-      7,
-      9,
+      8,
+      11,
       0,
       0
      ],
@@ -1079,32 +1079,32 @@
       0
      ],
      [
-      9,
+      10,
       0,
-      172,
+      170,
       7,
       8,
-      7,
-      49,
+      6,
+      51,
       0
      ],
      [
       6,
-      0,
-      15,
-      152,
-      15,
-      10,
-      54,
+      1,
+      17,
+      146,
+      19,
+      11,
+      52,
       0
      ],
      [
       2,
       0,
-      7,
-      13,
-      219,
-      7,
+      6,
+      11,
+      220,
+      9,
       4,
       0
      ],
@@ -1112,20 +1112,20 @@
       0,
       0,
       5,
-      1,
+      0,
+      6,
+      198,
       7,
-      192,
-      11,
       0
      ],
      [
       0,
       0,
-      27,
-      10,
-      3,
-      26,
-      186,
+      18,
+      7,
+      6,
+      29,
+      192,
       0
      ],
      [
@@ -1179,35 +1179,709 @@
    {
     "threshold": 0.0,
     "answered": 1.0,
-    "accuracy_when_answered": 0.781
+    "accuracy_when_answered": 0.78
    },
    {
     "threshold": 0.4,
-    "answered": 0.971,
-    "accuracy_when_answered": 0.796
+    "answered": 0.888,
+    "accuracy_when_answered": 0.822
    },
    {
     "threshold": 0.5,
-    "answered": 0.907,
-    "accuracy_when_answered": 0.82
+    "answered": 0.791,
+    "accuracy_when_answered": 0.853
    },
    {
     "threshold": 0.6,
-    "answered": 0.803,
-    "accuracy_when_answered": 0.854
+    "answered": 0.682,
+    "accuracy_when_answered": 0.891
    },
    {
     "threshold": 0.7,
-    "answered": 0.712,
-    "accuracy_when_answered": 0.886
+    "answered": 0.561,
+    "accuracy_when_answered": 0.917
    },
    {
     "threshold": 0.8,
-    "answered": 0.593,
-    "accuracy_when_answered": 0.917
+    "answered": 0.417,
+    "accuracy_when_answered": 0.945
    }
   ]
  },
+ "asking": [
+  {
+   "dataset": "ravdess",
+   "condition": "studio",
+   "recordings": null,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.916,
+    "accuracy_when_answered": 0.849
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.775,
+    "accuracy_when_answered": 0.889
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "studio",
+   "recordings": 0,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.914,
+    "accuracy_when_answered": 0.833
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.692,
+    "accuracy_when_answered": 0.904
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "studio",
+   "recordings": 1,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.914,
+    "accuracy_when_answered": 0.839
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.736,
+    "accuracy_when_answered": 0.879
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "studio",
+   "recordings": 3,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.919,
+    "accuracy_when_answered": 0.837
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.744,
+    "accuracy_when_answered": 0.896
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "studio",
+   "recordings": 5,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.892,
+    "accuracy_when_answered": 0.847
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.756,
+    "accuracy_when_answered": 0.893
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "studio",
+   "recordings": 10,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.925,
+    "accuracy_when_answered": 0.871
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.831,
+    "accuracy_when_answered": 0.89
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "studio",
+   "recordings": 20,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.933,
+    "accuracy_when_answered": 0.869
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.892,
+    "accuracy_when_answered": 0.875
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "everyday",
+   "recordings": null,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.885,
+    "accuracy_when_answered": 0.84
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.948,
+    "accuracy_when_answered": 0.811
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "everyday",
+   "recordings": 0,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.906,
+    "accuracy_when_answered": 0.819
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.931,
+    "accuracy_when_answered": 0.812
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "everyday",
+   "recordings": 1,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.878,
+    "accuracy_when_answered": 0.832
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.922,
+    "accuracy_when_answered": 0.795
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "everyday",
+   "recordings": 3,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.867,
+    "accuracy_when_answered": 0.824
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.931,
+    "accuracy_when_answered": 0.797
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "everyday",
+   "recordings": 5,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.875,
+    "accuracy_when_answered": 0.832
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.956,
+    "accuracy_when_answered": 0.797
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "everyday",
+   "recordings": 10,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.906,
+    "accuracy_when_answered": 0.856
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.972,
+    "accuracy_when_answered": 0.826
+   }
+  },
+  {
+   "dataset": "ravdess",
+   "condition": "everyday",
+   "recordings": 20,
+   "clips": 360,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.881,
+    "accuracy_when_answered": 0.877
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.978,
+    "accuracy_when_answered": 0.835
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "studio",
+   "recordings": null,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.919,
+    "accuracy_when_answered": 0.836
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.899,
+    "accuracy_when_answered": 0.842
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "studio",
+   "recordings": 0,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.938,
+    "accuracy_when_answered": 0.816
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.795,
+    "accuracy_when_answered": 0.867
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "studio",
+   "recordings": 1,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.925,
+    "accuracy_when_answered": 0.818
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.843,
+    "accuracy_when_answered": 0.851
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "studio",
+   "recordings": 3,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.924,
+    "accuracy_when_answered": 0.834
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.907,
+    "accuracy_when_answered": 0.838
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "studio",
+   "recordings": 5,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.911,
+    "accuracy_when_answered": 0.841
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.92,
+    "accuracy_when_answered": 0.836
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "studio",
+   "recordings": 10,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.904,
+    "accuracy_when_answered": 0.844
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.956,
+    "accuracy_when_answered": 0.822
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "studio",
+   "recordings": 20,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.913,
+    "accuracy_when_answered": 0.864
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.972,
+    "accuracy_when_answered": 0.841
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "everyday",
+   "recordings": null,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.899,
+    "accuracy_when_answered": 0.827
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.89,
+    "accuracy_when_answered": 0.82
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "everyday",
+   "recordings": 0,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.927,
+    "accuracy_when_answered": 0.803
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.778,
+    "accuracy_when_answered": 0.841
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "everyday",
+   "recordings": 1,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.905,
+    "accuracy_when_answered": 0.822
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.828,
+    "accuracy_when_answered": 0.833
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "everyday",
+   "recordings": 3,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.89,
+    "accuracy_when_answered": 0.829
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.891,
+    "accuracy_when_answered": 0.821
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "everyday",
+   "recordings": 5,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.888,
+    "accuracy_when_answered": 0.829
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.916,
+    "accuracy_when_answered": 0.814
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "everyday",
+   "recordings": 10,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.895,
+    "accuracy_when_answered": 0.828
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.957,
+    "accuracy_when_answered": 0.803
+   }
+  },
+  {
+   "dataset": "crema-d",
+   "condition": "everyday",
+   "recordings": 20,
+   "clips": 1476,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.89,
+    "accuracy_when_answered": 0.849
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.97,
+    "accuracy_when_answered": 0.812
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "studio",
+   "recordings": null,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.689,
+    "accuracy_when_answered": 0.42
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.27,
+    "accuracy_when_answered": 0.545
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "studio",
+   "recordings": 0,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.821,
+    "accuracy_when_answered": 0.269
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.317,
+    "accuracy_when_answered": 0.31
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "studio",
+   "recordings": 1,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.795,
+    "accuracy_when_answered": 0.337
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.266,
+    "accuracy_when_answered": 0.42
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "studio",
+   "recordings": 3,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.681,
+    "accuracy_when_answered": 0.41
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.246,
+    "accuracy_when_answered": 0.582
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "studio",
+   "recordings": 5,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.67,
+    "accuracy_when_answered": 0.487
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.239,
+    "accuracy_when_answered": 0.664
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "studio",
+   "recordings": 10,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.589,
+    "accuracy_when_answered": 0.545
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.257,
+    "accuracy_when_answered": 0.661
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "studio",
+   "recordings": 20,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.578,
+    "accuracy_when_answered": 0.556
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.297,
+    "accuracy_when_answered": 0.684
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "everyday",
+   "recordings": null,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.69,
+    "accuracy_when_answered": 0.426
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.307,
+    "accuracy_when_answered": 0.5
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "everyday",
+   "recordings": 0,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.781,
+    "accuracy_when_answered": 0.317
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.252,
+    "accuracy_when_answered": 0.336
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "everyday",
+   "recordings": 1,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.757,
+    "accuracy_when_answered": 0.375
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.266,
+    "accuracy_when_answered": 0.403
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "everyday",
+   "recordings": 3,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.699,
+    "accuracy_when_answered": 0.438
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.286,
+    "accuracy_when_answered": 0.508
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "everyday",
+   "recordings": 5,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.656,
+    "accuracy_when_answered": 0.452
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.319,
+    "accuracy_when_answered": 0.538
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "everyday",
+   "recordings": 10,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.636,
+    "accuracy_when_answered": 0.516
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.337,
+    "accuracy_when_answered": 0.583
+   }
+  },
+  {
+   "dataset": "ears",
+   "condition": "everyday",
+   "recordings": 20,
+   "clips": 448,
+   "before": {
+    "threshold": 0.5,
+    "answered": 0.609,
+    "accuracy_when_answered": 0.495
+   },
+   "after": {
+    "threshold": 0.5,
+    "answered": 0.379,
+    "accuracy_when_answered": 0.565
+   }
+  }
+ ],
  "split_effect": {
   "new_speakers": {
    "accuracy": 0.823,
@@ -1224,6 +1898,7 @@
     "accuracy": 0.217,
     "macro_f1": 0.173,
     "calibration_error": 0.371,
+    "shared_moods_accuracy": 0.267,
     "threshold": 0.5,
     "answered": 0.629,
     "accuracy_when_answered": 0.241
@@ -1232,6 +1907,7 @@
     "accuracy": 0.231,
     "macro_f1": 0.13,
     "calibration_error": 0.603,
+    "shared_moods_accuracy": 0.231,
     "threshold": 0.5,
     "answered": 0.955,
     "accuracy_when_answered": 0.23
@@ -1239,32 +1915,246 @@
   },
   "speech": {
    "ravdess to crema-d": {
-    "accuracy": 0.336,
-    "macro_f1": 0.437,
-    "calibration_error": 0.329,
+    "accuracy": 0.378,
+    "macro_f1": 0.463,
+    "calibration_error": 0.298,
+    "shared_moods_accuracy": 0.593,
     "threshold": 0.5,
-    "answered": 0.716,
-    "accuracy_when_answered": 0.337
+    "answered": 0.75,
+    "accuracy_when_answered": 0.405,
+    "after_10": {
+     "accuracy": 0.463,
+     "calibration_error": 0.186,
+     "threshold": 0.5,
+     "answered": 0.686,
+     "accuracy_when_answered": 0.514
+    }
    },
    "crema-d to ravdess": {
-    "accuracy": 0.504,
-    "macro_f1": 0.458,
-    "calibration_error": 0.255,
+    "accuracy": 0.519,
+    "macro_f1": 0.485,
+    "calibration_error": 0.269,
+    "shared_moods_accuracy": 0.519,
     "threshold": 0.5,
-    "answered": 0.841,
-    "accuracy_when_answered": 0.55
+    "answered": 0.909,
+    "accuracy_when_answered": 0.517,
+    "after_10": {
+     "accuracy": 0.784,
+     "calibration_error": 0.063,
+     "threshold": 0.5,
+     "answered": 0.86,
+     "accuracy_when_answered": 0.833
+    }
    }
   }
  },
+ "voice_profile": {
+  "ravdess": [
+   {
+    "history": "even",
+    "recordings": 3,
+    "before": 0.789,
+    "after": 0.814,
+    "speakers": 6,
+    "speakers_worse": 1
+   },
+   {
+    "history": "even",
+    "recordings": 5,
+    "before": 0.789,
+    "after": 0.842,
+    "speakers": 6,
+    "speakers_worse": 0
+   },
+   {
+    "history": "even",
+    "recordings": 10,
+    "before": 0.789,
+    "after": 0.814,
+    "speakers": 6,
+    "speakers_worse": 1
+   },
+   {
+    "history": "even",
+    "recordings": 20,
+    "before": 0.789,
+    "after": 0.819,
+    "speakers": 6,
+    "speakers_worse": 1
+   },
+   {
+    "history": "neutral",
+    "recordings": 3,
+    "before": 0.789,
+    "after": 0.817,
+    "speakers": 6,
+    "speakers_worse": 1
+   },
+   {
+    "history": "neutral",
+    "recordings": 5,
+    "before": 0.789,
+    "after": 0.825,
+    "speakers": 6,
+    "speakers_worse": 1
+   },
+   {
+    "history": "neutral",
+    "recordings": 10,
+    "before": 0.789,
+    "after": 0.828,
+    "speakers": 6,
+    "speakers_worse": 0
+   },
+   {
+    "history": "neutral",
+    "recordings": 20,
+    "before": 0.789,
+    "after": 0.831,
+    "speakers": 6,
+    "speakers_worse": 1
+   },
+   {
+    "history": "one",
+    "recordings": 3,
+    "before": 0.789,
+    "after": 0.794,
+    "speakers": 6,
+    "speakers_worse": 2
+   },
+   {
+    "history": "one",
+    "recordings": 5,
+    "before": 0.789,
+    "after": 0.797,
+    "speakers": 6,
+    "speakers_worse": 1
+   },
+   {
+    "history": "one",
+    "recordings": 10,
+    "before": 0.789,
+    "after": 0.794,
+    "speakers": 6,
+    "speakers_worse": 1
+   },
+   {
+    "history": "one",
+    "recordings": 20,
+    "before": 0.789,
+    "after": 0.819,
+    "speakers": 6,
+    "speakers_worse": 1
+   }
+  ],
+  "crema-d": [
+   {
+    "history": "even",
+    "recordings": 3,
+    "before": 0.789,
+    "after": 0.808,
+    "speakers": 18,
+    "speakers_worse": 4
+   },
+   {
+    "history": "even",
+    "recordings": 5,
+    "before": 0.789,
+    "after": 0.81,
+    "speakers": 18,
+    "speakers_worse": 6
+   },
+   {
+    "history": "even",
+    "recordings": 10,
+    "before": 0.789,
+    "after": 0.827,
+    "speakers": 18,
+    "speakers_worse": 3
+   },
+   {
+    "history": "even",
+    "recordings": 20,
+    "before": 0.789,
+    "after": 0.843,
+    "speakers": 18,
+    "speakers_worse": 0
+   },
+   {
+    "history": "neutral",
+    "recordings": 3,
+    "before": 0.789,
+    "after": 0.804,
+    "speakers": 18,
+    "speakers_worse": 7
+   },
+   {
+    "history": "neutral",
+    "recordings": 5,
+    "before": 0.789,
+    "after": 0.809,
+    "speakers": 18,
+    "speakers_worse": 8
+   },
+   {
+    "history": "neutral",
+    "recordings": 10,
+    "before": 0.789,
+    "after": 0.808,
+    "speakers": 18,
+    "speakers_worse": 7
+   },
+   {
+    "history": "neutral",
+    "recordings": 20,
+    "before": 0.789,
+    "after": 0.831,
+    "speakers": 18,
+    "speakers_worse": 4
+   },
+   {
+    "history": "one",
+    "recordings": 3,
+    "before": 0.789,
+    "after": 0.801,
+    "speakers": 18,
+    "speakers_worse": 7
+   },
+   {
+    "history": "one",
+    "recordings": 5,
+    "before": 0.789,
+    "after": 0.795,
+    "speakers": 18,
+    "speakers_worse": 7
+   },
+   {
+    "history": "one",
+    "recordings": 10,
+    "before": 0.789,
+    "after": 0.802,
+    "speakers": 18,
+    "speakers_worse": 6
+   },
+   {
+    "history": "one",
+    "recordings": 20,
+    "before": 0.789,
+    "after": 0.805,
+    "speakers": 18,
+    "speakers_worse": 6
+   }
+  ]
+ },
  "speed": {
   "small": {
-   "p50_ms": 26.9,
-   "p95_ms": 44.3,
+   "p50_ms": 11.4,
+   "p95_ms": 16.6,
    "clips": 200
   },
   "speech": {
-   "p50_ms": 276.2,
-   "p95_ms": 419.7,
+   "p50_ms": 108.8,
+   "p95_ms": 144.8,
    "clips": 200
   }
  }

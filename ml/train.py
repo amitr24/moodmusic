@@ -2,13 +2,14 @@
 
 Each clip is used as recorded and with everyday noise. Training speakers fit the weights.
 Validation speakers choose when to stop and set the calibration. Test speakers are not used here
-at all; see evaluate.py.
+at all; see evaluate.py. For the speech model, ml/trust.py then learns when to ask.
 """
 import numpy as np
 import torch
 from torch import nn
 
 from api.mood_model import MODEL_PATHS
+from ml import ears, history, trust
 from ml.data import LABELS
 from ml.metrics import macro_f1
 from ml.tables import load_both
@@ -81,12 +82,21 @@ def fit_temperature(logits, y, weights) -> float:
 
 
 def train(table, kind: str, corpora=("ravdess", "crema-d")) -> dict[str, np.ndarray]:
-    """Returns the arrays that api.mood_model.Classifier reads."""
+    """Returns the arrays that api.mood_model.Classifier reads.
+
+    The speech model learns with a random voice profile for each clip, from none to 20 clips.
+    """
     y, corpus, split = table["y"].astype(np.int64), table["corpus"], table["split"]
     fit = (split == "train") & np.isin(corpus, corpora)
     held = (split == "validation") & np.isin(corpus, corpora)
-    mean, scale = standardize(table["x"][fit])
-    z = np.clip((table["x"] - mean) / scale, -5, 5).astype(np.float32)
+    x, extra = table["x"], {}
+    if kind == "speech":
+        extra = {"typical": x[fit].mean(axis=0).astype(np.float32)}
+        rows = np.flatnonzero(fit | held)
+        x = x.copy()
+        x[rows] -= history.offsets(table, rows, extra["typical"])
+    mean, scale = standardize(x[fit])
+    z = np.clip((x - mean) / scale, -5, 5).astype(np.float32)
     weights = corpus_label_weights(y[fit], corpus[fit])
     arrays, logits = {}, 0
     for seed in range(MEMBERS):
@@ -99,7 +109,7 @@ def train(table, kind: str, corpora=("ravdess", "crema-d")) -> dict[str, np.ndar
         logits = logits + (out - out.mean(axis=1, keepdims=True)) / MEMBERS
     temperature = fit_temperature(
         logits.astype(np.float32), y[held], corpus_label_weights(y[held], corpus[held]))
-    return arrays | {
+    return arrays | extra | {
         "mean": mean, "scale": scale, "members": np.array(MEMBERS), "labels": np.array(LABELS),
         "temperature": np.array(temperature), "threshold": np.array(THRESHOLD),
     }
@@ -108,7 +118,10 @@ def train(table, kind: str, corpora=("ravdess", "crema-d")) -> dict[str, np.ndar
 if __name__ == "__main__":
     torch.set_num_threads(1)  # These networks are tiny, so more threads only add overhead.
     for name in ("small", "speech"):
-        saved = train(load_both(name), name)
+        table = load_both(name)
+        saved = train(table, name)
+        if name == "speech":
+            saved |= trust.fit(saved, table, ears.load_table())
         compact = {k: v.astype(np.float16) if v.ndim == 2 else v for k, v in saved.items()}
         np.savez_compressed(MODEL_PATHS[name], **compact)
         size = MODEL_PATHS[name].stat().st_size / 1e6
