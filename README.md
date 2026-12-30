@@ -58,7 +58,7 @@ python -m api.speech
 
 1. **Record:** the browser records up to 10 seconds and converts it to 16 kHz WAV.
 2. **Check:** the API refuses silence, steady noise and recordings without speech, and says what to do.
-3. **Predict:** the model scores eight moods. If its calibrated confidence is under 50%, the page asks you to pick.
+3. **Predict:** the model scores eight moods. If it is under 50% sure, the page asks you to pick. The speech model is less sure about voices unlike the ones it learned from.
 4. **Suggest:** the API searches Spotify for the mood. Artists you like move up and songs you skip are left out.
 
 With the speech model installed, the page also shows what you said, word by word, after the mood. If you name a mood, as in "I'm so happy today", and it differs from how you sound, the page offers to use your words instead.
@@ -79,9 +79,10 @@ Both models were tested on 24 speakers they had never heard, from two public set
 
 These are accuracies. Times are medians on a laptop CPU, plugged in. An earlier run was about 2.5 times slower.
 
-- **It asks when unsure.** With the speech model, the app names a mood for 93% of test recordings, half of them with added noise, and is right for 81% of those. The built-in model names one for 44% and is right for 67%.
+- **It asks when unsure.** With the speech model, the app names a mood for 79% of test recordings, half of them with added noise, and is right for 85% of those. The built-in model names one for 44% and is right for 67%.
 - **Real voices will be harder.** The test speakers are actors reading set sentences. When trained on one of the two sets and tested on the other, even the speech model is right only 38% to 52% of the time.
 - **Learning a voice helps.** With 10 earlier recordings, mostly neutral, those scores rise to 46% and 78%. On new speakers from the same sets, accuracy rises from 79% to 81% and 83%, although 7 of the 24 speakers did a little worse. These histories were simulated from the test recordings.
+- **A third dataset shows how much harder.** On 15 speakers from [EARS](https://github.com/facebookresearch/ears_dataset), acting in their own words, the speech model was right 26% of the time, or 43% after learning each voice from 10 simulated recordings. So the app now notices unfamiliar voices and asks more: over histories of 0 to 20 recordings, wrong moods fell from 40% of these recordings to 12%. The cost is that it names a mood for only 27% of them, and is right for 55% of those. On a first recording it names 32% and is right for 31% of those, so expect to pick the mood yourself at first.
 - **Calm and surprise** come from just one small set of recordings, so trust them least.
 
 [`ml/README.md`](ml/README.md) covers the data, method and limits, and [`ml/RESULTS.md`](ml/RESULTS.md) has every score.

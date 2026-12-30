@@ -2,14 +2,14 @@
 
 Each clip is used as recorded and with everyday noise. Training speakers fit the weights.
 Validation speakers choose when to stop and set the calibration. Test speakers are not used here
-at all; see evaluate.py.
+at all; see evaluate.py. For the speech model, ml/trust.py then learns when to ask.
 """
 import numpy as np
 import torch
 from torch import nn
 
 from api.mood_model import MODEL_PATHS
-from ml import history
+from ml import ears, history, trust
 from ml.data import LABELS
 from ml.metrics import macro_f1
 from ml.tables import load_both
@@ -118,7 +118,10 @@ def train(table, kind: str, corpora=("ravdess", "crema-d")) -> dict[str, np.ndar
 if __name__ == "__main__":
     torch.set_num_threads(1)  # These networks are tiny, so more threads only add overhead.
     for name in ("small", "speech"):
-        saved = train(load_both(name), name)
+        table = load_both(name)
+        saved = train(table, name)
+        if name == "speech":
+            saved |= trust.fit(saved, table, ears.load_table())
         compact = {k: v.astype(np.float16) if v.ndim == 2 else v for k, v in saved.items()}
         np.savez_compressed(MODEL_PATHS[name], **compact)
         size = MODEL_PATHS[name].stat().st_size / 1e6

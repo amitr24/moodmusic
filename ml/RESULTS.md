@@ -76,11 +76,11 @@ Both datasets, studio and everyday copies together. The app asks the person belo
 | Minimum confidence | Small: answered | Small: accuracy | Speech: answered | Speech: accuracy |
 | --- | --- | --- | --- | --- |
 | 0% | 100% | 51% | 100% | 78% |
-| 40% | 66% | 60% | 98% | 79% |
-| 50% | 44% | 67% | 93% | 81% |
-| 60% | 27% | 72% | 84% | 84% |
-| 70% | 15% | 79% | 75% | 88% |
-| 80% | 7% | 89% | 66% | 90% |
+| 40% | 66% | 60% | 89% | 82% |
+| 50% | 44% | 67% | 79% | 85% |
+| 60% | 27% | 72% | 68% | 89% |
+| 70% | 15% | 79% | 56% | 92% |
+| 80% | 7% | 89% | 42% | 94% |
 
 ## Trained on one dataset, tested on the other
 
@@ -123,6 +123,31 @@ Speech model accuracy on the test speakers, as if each had recorded before. Past
 | CREMA-D | 5, mostly one mood | 0.789 | 0.795 | 7 of 18 |
 | CREMA-D | 10, mostly one mood | 0.789 | 0.802 | 6 of 18 |
 | CREMA-D | 20, mostly one mood | 0.789 | 0.805 | 6 of 18 |
+
+## Asking about unfamiliar voices
+
+How often the speech model names a mood, and how often it is then right, before and after it learned to notice unfamiliar voices. EARS is a dataset whose moods it never learned: 15 test speakers, in their own words. Earlier recordings are mostly neutral.
+
+| Dataset | Clips | Earlier recordings | Named: before | After | Right when named: before | After |
+| --- | --- | --- | --- | --- | --- | --- |
+| RAVDESS | as recorded | 0 to 20 together | 92% | 78% | 85% | 89% |
+| RAVDESS | noisy | 0 to 20 together | 88% | 95% | 84% | 81% |
+| CREMA-D | as recorded | 0 to 20 together | 92% | 90% | 84% | 84% |
+| CREMA-D | noisy | 0 to 20 together | 90% | 89% | 83% | 82% |
+| EARS | as recorded | 0 to 20 together | 69% | 27% | 42% | 55% |
+| EARS | as recorded | 0 | 82% | 32% | 27% | 31% |
+| EARS | as recorded | 1 | 80% | 27% | 34% | 42% |
+| EARS | as recorded | 3 | 68% | 25% | 41% | 58% |
+| EARS | as recorded | 5 | 67% | 24% | 49% | 66% |
+| EARS | as recorded | 10 | 59% | 26% | 55% | 66% |
+| EARS | as recorded | 20 | 58% | 30% | 56% | 68% |
+| EARS | noisy | 0 to 20 together | 69% | 31% | 43% | 50% |
+| EARS | noisy | 0 | 78% | 25% | 32% | 34% |
+| EARS | noisy | 1 | 76% | 27% | 38% | 40% |
+| EARS | noisy | 3 | 70% | 29% | 44% | 51% |
+| EARS | noisy | 5 | 66% | 32% | 45% | 54% |
+| EARS | noisy | 10 | 64% | 34% | 52% | 58% |
+| EARS | noisy | 20 | 61% | 38% | 50% | 56% |
 
 ## Why the split matters
 

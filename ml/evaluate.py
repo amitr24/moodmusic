@@ -16,7 +16,7 @@ from sklearn.model_selection import GroupKFold, StratifiedKFold
 
 from api.audio import AudioProblem
 from api.mood_model import MODEL_PATHS, Classifier, MoodModel
-from ml import history
+from ml import ears, history, trust
 from ml.data import CREMA_CODES, LABELS, load_clips
 from ml.download_data import DATA_DIR
 from ml.metrics import calibration_error, coverage_curve, macro_f1, report
@@ -142,6 +142,31 @@ def voice_profile(table) -> dict:
     return result
 
 
+def asking(table) -> list[dict]:
+    """How often the speech model names a mood, and how often that is right, on test speakers.
+
+    "before" uses the mood scores alone. "after" also uses how unfamiliar the voice sounds.
+    """
+    model, unfamiliar = saved_classifier("speech"), ears.load_table()
+    result = []
+    for corpus in (*CORPORA, "ears"):
+        for condition in ("studio", "everyday"):
+            source = unfamiliar if corpus == "ears" else table
+            rows = (trust.ears_rows(source, "test", condition) if corpus == "ears" else
+                    np.flatnonzero((source["split"] == "test") & (source["corpus"] == corpus)
+                                   & (source["condition"] == condition)))
+            x, counts, truth = trust.examples(model, source, rows)
+            probabilities, confidence = model.probabilities(x), model.confidence(x, counts)
+            for count in (None, *trust.HISTORY):
+                kept = np.full(len(counts), True) if count is None else counts == count
+                before, after = (
+                    coverage_curve(truth[kept], probabilities[kept], [model.threshold], sure)[0]
+                    for sure in (None, confidence[kept]))
+                result.append({"dataset": corpus, "condition": condition, "recordings": count,
+                               "clips": len(rows), "before": before, "after": after})
+    return result
+
+
 def speed(model: MoodModel, clips) -> dict:
     """Times whole predictions for 200 test clips, from file bytes to answer, one at a time."""
     test = [clip for clip in clips if clip.split == "test"]
@@ -232,6 +257,20 @@ def markdown(results: dict) -> str:
             lines.append(f"| {NAMES[corpus]} | {row['recordings']}, {words[row['history']]} | "
                          f"{row['before']:.3f} | {row['after']:.3f} | {row['speakers_worse']} of "
                          f"{row['speakers']} |")
+    lines += ["", "## Asking about unfamiliar voices", "",
+              "How often the speech model names a mood, and how often it is then right, before and "
+              "after it learned to notice unfamiliar voices. EARS is a dataset whose moods it never "
+              "learned: 15 test speakers, in their own words. Earlier recordings are mostly neutral.",
+              "", "| Dataset | Clips | Earlier recordings | Named: before | After | Right when "
+              "named: before | After |", "| --- | --- | --- | --- | --- | --- | --- |"]
+    for row in results["asking"]:
+        if row["recordings"] is None or row["dataset"] == "ears":
+            cells = [f"{row[when][key]:.0%}" for key in ("answered", "accuracy_when_answered")
+                     for when in ("before", "after")]
+            lines.append(f"| {NAMES.get(row['dataset'], 'EARS')} | "
+                         f"{'as recorded' if row['condition'] == 'studio' else 'noisy'} | "
+                         f"{'0 to 20 together' if row['recordings'] is None else row['recordings']} | "
+                         + " | ".join(cells) + " |")
     effect = results["split_effect"]
     lines += ["", "## Why the split matters", "",
               "The same speech model features and simple classifier on RAVDESS:", "",
@@ -277,8 +316,11 @@ def main() -> None:
     # Listeners' votes are labels, not probabilities, so there is no calibration to measure.
     del votes["calibration_error"], votes["log_loss"]
     results["test"]["crema-d"]["people"] = votes
-    results["coverage"] = {kind: coverage_curve(y, p, [0, 0.4, 0.5, 0.6, 0.7, 0.8])
-                           for kind, p in outputs.items()}
+    results["coverage"] = {
+        kind: coverage_curve(y, p, [0, 0.4, 0.5, 0.6, 0.7, 0.8],
+                             saved_classifier(kind).confidence(tables[kind]["x"][test]))
+        for kind, p in outputs.items()}
+    results["asking"] = asking(tables["speech"])
     results["split_effect"] = split_effect(tables["speech"])
     results["unseen_dataset"] = {kind: unseen_dataset(t, kind) for kind, t in tables.items()}
     results["voice_profile"] = voice_profile(tables["speech"])

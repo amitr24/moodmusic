@@ -49,9 +49,9 @@ def report(truth, probabilities, speakers) -> dict:
     }
 
 
-def coverage_curve(truth, probabilities, thresholds) -> list[dict]:
+def coverage_curve(truth, probabilities, thresholds, confidence=None) -> list[dict]:
     """Accuracy on the clips the model answers, for each confidence threshold."""
-    confidence = probabilities.max(axis=1)
+    confidence = probabilities.max(axis=1) if confidence is None else confidence
     correct = probabilities.argmax(axis=1) == truth
     rows = []
     for threshold in thresholds:

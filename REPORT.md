@@ -33,6 +33,19 @@ The histories were simulated from other clips by the same test speaker. Averages
 - Cancel during conversion still uploaded the recording, discarding a new recording lost an earlier retry, and words argued with a mood the person had picked.
 - A small edit to the audio code would have made training recompute features for over an hour.
 
+**Tested afterwards: a third dataset, EARS**
+
+- On 15 new speakers acting in their own words, the speech model was right only 26% of the time, or 43% after learning each voice from 10 simulated recordings.
+- It was overconfident there: with no history it named a mood for 82% of clips and was right for 27% of those.
+- Training on EARS raised that 26% to 56%, but cost 4 to 5 points on RAVDESS and gave mixed results on datasets the model had not learned from. It was not adopted. Details are in `ml/README.md`.
+
+**Added: asking more about unfamiliar voices**
+
+- The moods are unchanged. A small formula now lowers the confidence when a voice sounds unlike the training voices.
+- On the 15 EARS test speakers, wrong moods named fell from 40% of recordings to 12%. Moods named were right 55% of the time, up from 42% (95% interval 44% to 65%).
+- On the original test speakers with no history, it names a mood for 79% of recordings, down from 93%, and is right for 85% of those, up from 81%.
+- Still weak: on a first recording from an unfamiliar voice, a named mood is right only 31% of the time. Noisy RAVDESS recordings also got slightly more wrong answers.
+
 **Not done**
 
 - **What listeners hear.** The model learns what the actor intended, but listeners often heard the CREMA-D clips as neutral. Learning partly from listeners' votes would suit everyday speech better, but lowers the headline score.

@@ -82,6 +82,32 @@ class ClassifierTests(unittest.TestCase):
         self.assertGreater(sharp.max(), soft.max())
 
 
+class ConfidenceTests(unittest.TestCase):
+    def setUp(self):
+        with np.load(MODEL_PATHS["speech"], allow_pickle=False) as saved:
+            self.classifier = Classifier({name: saved[name] for name in saved.files})
+        self.usual = self.classifier.arrays["mean"][None]
+
+    def test_unfamiliar_voices_lower_the_confidence_but_not_the_mood_scores(self):
+        a = self.classifier.arrays
+        # A change along a direction the mood networks were never shown.
+        strange = np.random.default_rng(0).normal(size=a["mean"].size)
+        axes = a["trust_axes"].astype(np.float64)
+        strange -= axes @ np.linalg.lstsq(axes, strange, rcond=None)[0]
+        near, far = (self.classifier.confidence(self.usual + size * strange * a["scale"])[0]
+                     for size in (0.5, 2))
+        self.assertGreater(near, far)
+        self.assertTrue(0 <= far <= near <= 1)
+
+    def test_models_without_the_extra_arrays_use_the_best_score(self):
+        plain = Classifier({name: value for name, value in self.classifier.arrays.items()
+                            if not name.startswith("trust_")})
+        np.testing.assert_allclose(plain.probabilities(self.usual),
+                                   self.classifier.probabilities(self.usual))
+        self.assertAlmostEqual(float(plain.confidence(self.usual)[0]),
+                               float(plain.probabilities(self.usual).max()))
+
+
 class FallbackTests(unittest.TestCase):
     def test_a_broken_speech_model_does_not_stop_the_app(self):
         # An empty folder is what an interrupted download can leave behind.
